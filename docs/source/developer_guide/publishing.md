@@ -15,9 +15,11 @@ The Package workflow builds a wheel and source distribution, runs
 `twine check --strict`, and installs each in a separate fresh virtual environment.
 Verification automatically discovers each plugin's `plugin.toml` and installs
 CPU PyTorch, that plugin's extra, and its test dependencies in a fresh environment
-per plugin. It checks dependencies and declared imports outside the checkout,
-then runs only that plugin's tests against the installed package. Default tests
-require no GPUs or external services. See [adding a plugin](adding-a-plugin.md)
+per plugin. Verification upgrades LMCache to the latest PyPI version, including
+release candidates. Only LMCache opts into prereleases; other dependencies keep
+the default resolution policy. It checks dependencies and declared imports
+outside the checkout, then runs only that plugin's tests against the installed
+package. Default tests require no GPUs or external services. See [adding a plugin](adding-a-plugin.md)
 for the directory and declaration contract.
 
 After publishing, a separate job downloads the exact wheel from the destination
