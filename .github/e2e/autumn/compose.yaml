@@ -1,7 +1,7 @@
 # Dedicated TCP cluster; adapted from autumn-rs deploy/compose at
 # 6ab4f0a304bb28a7fa3ef0beebf2456b7a673be2 (Apache-2.0).
 x-autumn: &autumn
-  image: ${AUTUMN_IMAGE:-ghcr.io/journeymidnight/autumn-rs@sha256:c3199fbb569927a25ca4c6eae62e78b1320c81157e136127f00f3bac6e7590fd}
+  image: ${AUTUMN_IMAGE:-ghcr.io/journeymidnight/autumn-rs:0.3.0@sha256:c1b7935a844794736d811aa2341ca40411eebb8d73352c24438a1d2593103726}
   volumes:
     - secret:/secret
   environment: &autumn-env
@@ -24,7 +24,7 @@ x-extent-node: &extent-node
 
 services:
   secret:
-    image: ${AUTUMN_IMAGE:-ghcr.io/journeymidnight/autumn-rs@sha256:c3199fbb569927a25ca4c6eae62e78b1320c81157e136127f00f3bac6e7590fd}
+    image: ${AUTUMN_IMAGE:-ghcr.io/journeymidnight/autumn-rs:0.3.0@sha256:c1b7935a844794736d811aa2341ca40411eebb8d73352c24438a1d2593103726}
     volumes:
       - secret:/secret
     entrypoint: ["/bin/sh", "-c"]
