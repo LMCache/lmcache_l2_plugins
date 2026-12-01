@@ -42,6 +42,10 @@ def verify(distribution: Path, project: str, version: str, root: Path) -> None:
             subprocess.run(
                 [
                     *uv,
+                    "--upgrade-package",
+                    "lmcache",
+                    "--prerelease-package",
+                    "lmcache=allow",
                     f"{project}[{plugin.name},test] @ {distribution.as_uri()}",
                     *plugin.test_dependencies,
                 ],
