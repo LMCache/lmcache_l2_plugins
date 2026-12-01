@@ -120,4 +120,5 @@ server protocol, asynchronous store, L1 clear, L2 prefetch and retrieval.
 :maxdepth: 1
 
 autumn
+manifest_fs
 ```
