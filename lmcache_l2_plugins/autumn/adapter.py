@@ -31,19 +31,13 @@ if TYPE_CHECKING:
     )
 
 # Third Party
+from lmcache.v1.common.logging import init_logger
 from lmcache.v1.distributed.api import MemoryResidency, MemorySegment, MemoryTags
 from lmcache.v1.distributed.l2_adapters.config import L2AdapterConfigBase
 from lmcache.v1.distributed.l2_adapters.native_connector_l2_adapter import (
     NativeConnectorL2Adapter,
 )
 from lmcache.v1.platform import create_event_notifier
-
-try:
-    # Third Party
-    from lmcache.v1.common.logging import init_logger
-except ImportError:  # LMCache releases before the logging module moved.
-    # Third Party
-    from lmcache.logging import init_logger
 
 logger = init_logger(__name__)
 
