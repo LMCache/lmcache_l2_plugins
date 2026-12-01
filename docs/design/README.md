@@ -13,6 +13,7 @@ For source at `lmcache_l2_plugins/<path>/`, look for its design documents under
 | Source module | Design doc location |
 | --- | --- |
 | `lmcache_l2_plugins/autumn/` | `docs/design/autumn/` |
+| `lmcache_l2_plugins/manifest_fs/` | `docs/design/manifest_fs/` |
 | `lmcache_l2_plugins/<name>/adapter.py` | `docs/design/<name>/` |
 
 Not every module needs a design document. Create a directory when there is a
@@ -33,3 +34,8 @@ design to explain; a missing directory means no standalone design doc exists yet
 ## Shared infrastructure
 
 - [Real-server L2 e2e](e2e.md): package reuse, call chain and backend boundaries.
+
+## Plugin designs
+
+- [manifest_fs shared L2](manifest_fs/shared-l2.md): on-disk format, ordering,
+  fencing and reader validation for a shared POSIX DFS namespace.

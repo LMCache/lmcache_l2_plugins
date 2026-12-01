@@ -9,3 +9,4 @@ subpackage. Install the extra for the backend you intend to use.
    :maxdepth: 2
 
    autumn
+   manifest_fs

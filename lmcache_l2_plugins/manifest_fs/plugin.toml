@@ -1,0 +1,8 @@
+# Packaging and CPU verification requirements for this plugin only.
+# isal is the hardware crc32; without it the plugin uses zlib.crc32 (same values).
+dependencies = ["lmcache>=0.5.7", "isal>=1.6", "xxhash>=3.0"]
+
+[verification]
+imports = ["lmcache_l2_plugins.manifest_fs"]
+# Additional test-only dependencies can be declared here.
+dependencies = []

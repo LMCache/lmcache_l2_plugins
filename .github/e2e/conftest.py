@@ -3,6 +3,7 @@
 
 # Standard
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 import json
 import signal
@@ -15,9 +16,11 @@ import httpx
 import pytest
 
 
-@pytest.fixture
-def lmcache_server(tmp_path: Path, l2_backend: L2Backend) -> Iterator[tuple[str, str]]:
-    """Run the installed CLI and stop its owned process before returning."""
+@contextmanager
+def run_lmcache_server(
+    tmp_path: Path, adapter_config: dict[str, object], name: str = "lmcache-server"
+) -> Iterator[tuple[str, str]]:
+    """Run the installed CLI with one L2 adapter; stop the owned process on exit."""
     with socket.socket() as rpc, socket.socket() as http:
         rpc.bind(("127.0.0.1", 0))
         http.bind(("127.0.0.1", 0))
@@ -46,9 +49,9 @@ def lmcache_server(tmp_path: Path, l2_backend: L2Backend) -> Iterator[tuple[str,
         "--eviction-policy",
         "LRU",
         "--l2-adapter",
-        json.dumps(l2_backend.adapter_config),
+        json.dumps(adapter_config),
     ]
-    log_path = tmp_path / "lmcache-server.log"
+    log_path = tmp_path / f"{name}.log"
     print(f"Server command: {command}")
     with log_path.open("w") as log:
         process = subprocess.Popen(
@@ -74,3 +77,10 @@ def lmcache_server(tmp_path: Path, l2_backend: L2Backend) -> Iterator[tuple[str,
             process.kill()
             process.wait(timeout=10)
         print(f"LMCache server log ({log_path.name}):\n{log_path.read_text()}")
+
+
+@pytest.fixture
+def lmcache_server(tmp_path: Path, l2_backend: L2Backend) -> Iterator[tuple[str, str]]:
+    """Run the installed CLI and stop its owned process before returning."""
+    with run_lmcache_server(tmp_path, l2_backend.adapter_config) as server:
+        yield server
