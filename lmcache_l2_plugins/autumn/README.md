@@ -14,7 +14,7 @@ plugin only maps LMCache's keys; there is no extension to build.
 | --- | --- |
 | Maintainer | dongmao zhang ([@thesues](https://github.com/thesues)) |
 | License | Apache-2.0 |
-| LMCache | >= 0.5.7 (tested with 0.5.7.post1) |
+| LMCache | >= 0.5.7 (tested with 0.5.9rc3) |
 | autumn-rs client | >= 0.4.0 |
 | Python | >= 3.11, Linux x86_64 / aarch64 |
 | Support | [autumn-rs issues](https://github.com/journeymidnight/autumn-rs/issues) |
@@ -113,8 +113,7 @@ cluster when `AUTUMN_MANAGER` (`ip:port`) is set; add
 `AUTUMN_TRANSPORT=ucx` to run it over UCX through a registered arena, and
 `AUTUMN_CREDENTIAL_FILE` for a protected namespace.
 
-Validation status, with LMCache 0.5.9rc3 and autumn-rs built from its main
-branch (the code of 0.4.0) on one host:
+Validation status, with LMCache 0.5.9rc3 and autumn-rs 0.4.0 on one host:
 
 | Check | Result |
 | --- | --- |
