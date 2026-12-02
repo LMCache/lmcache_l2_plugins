@@ -3,16 +3,19 @@
 An LMCache L2 adapter backed by an [autumn-rs](https://github.com/journeymidnight/autumn-rs)
 cluster: a distributed storage engine whose replicated, ordered KV layer holds
 the chunks. The cluster is shared, durable and large, so it serves as a warm
-tier that survives restarts and is shared across LMCache instances. The client
-reads and writes straight into the L1 buffers with the GIL released; there is
-no C++ extension to build.
+tier that survives restarts and is shared across LMCache instances. The
+autumn-rs client's `EventBatchClient` (Rust, from PyPI) implements the
+native-connector contract `NativeConnectorL2Adapter` drives: batches are
+submitted without blocking, a Rust worker thread moves the chunks straight
+from and into the L1 buffers, and completions arrive on one event fd. The
+plugin only maps LMCache's keys; there is no extension to build.
 
 | | |
 | --- | --- |
 | Maintainer | dongmao zhang ([@thesues](https://github.com/thesues)) |
 | License | Apache-2.0 |
-| LMCache | >= 0.5.7 (tested with 0.5.7.post1) |
-| autumn-rs client | >= 0.1.2 |
+| LMCache | >= 0.5.7 (tested with 0.5.9rc3) |
+| autumn-rs client | >= 0.4.0 |
 | Python | >= 3.11, Linux x86_64 / aarch64 |
 | Support | [autumn-rs issues](https://github.com/journeymidnight/autumn-rs/issues) |
 
@@ -73,7 +76,6 @@ adapter `plugin`; its status reports `"type": "autumn"`.
 | `manager` | required | Comma-separated `ip:port` list of autumn managers. The client dials addresses, so resolve host names first. |
 | `namespace` | `"kvc"` | autumn namespace for the keys. |
 | `credential_file` | `""` | An autumn principal credential file, as `autumn-op principal-create` writes it. Required when authorization protects the namespace. |
-| `num_workers` | `4` | Batches queued or in flight (> 0). The client runs gets and puts one batch at a time. |
 | `transport` | `"tcp"` | `"tcp"` or `"ucx"`. |
 | `direct` | `false` | Read large values straight from the storage nodes instead of through the partition servers. Needs the client to reach the storage nodes. |
 | `ttl_secs` | `0` | Expiry of each stored chunk in seconds; `0` keeps chunks until they are evicted. |
@@ -111,16 +113,16 @@ cluster when `AUTUMN_MANAGER` (`ip:port`) is set; add
 `AUTUMN_TRANSPORT=ucx` to run it over UCX through a registered arena, and
 `AUTUMN_CREDENTIAL_FILE` for a protected namespace.
 
-Validation status, with LMCache 0.5.7.post1 and autumn-rs 0.1.2 on one host:
+Validation status, with LMCache 0.5.9rc3 and autumn-rs 0.4.0 on one host:
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 29 passed, 1 skipped (the live test) |
+| Unit tests | 31 passed, 1 skipped (the live test) |
 | Live test against a 3-node cluster, TCP | passed |
-| Live test against a 3-node cluster, UCX over RoCE | passed |
-| `lmcache server` with the plugin JSON above, UCX | adapter created, L1 arena registered, clean shutdown |
+| Live test against a 3-node cluster, UCX over RoCE | passed; chunks in the L1 arena moved with no copy either way |
 
-The same adapter code, built in-tree, was run end to end with vLLM 0.28 and
+The previous version of this adapter (a Python thread-pool connector), built
+in-tree, was run end to end with vLLM 0.28 and
 LMCache's MP connector: Qwen3-VL-32B, 6 documents of ~17K tokens, written by
 one instance and loaded by a fresh lmcache server and vLLM. All answers were
 correct, 99.1% of prefix tokens came from L2, and TTFT was 0.30 s over UCX,

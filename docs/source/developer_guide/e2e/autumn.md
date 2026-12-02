@@ -35,7 +35,7 @@ service script and set `AUTUMN_MANAGER=ip:port` before running the shared comman
 `AUTUMN_NAMESPACE` can select another prepared namespace. Without the manager,
 the live test skips when explicitly selected.
 
-The fixture owns the adapter JSON and `BatchClient.exists` probe, translating
+The fixture owns the adapter JSON and an `EventBatchClient` existence probe, translating
 LMCache object keys to Autumn's bucketed storage keys. All correctness
 assertions and LMCache process management remain in the shared Python code.
 
