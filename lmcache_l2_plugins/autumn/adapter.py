@@ -90,12 +90,6 @@ class AutumnL2AdapterConfig(L2AdapterConfigBase):
         if not isinstance(credential_file, str):
             raise ValueError("credential_file must be a string")
 
-        if "num_workers" in d:
-            logger.warning(
-                "autumn L2 adapter: num_workers is no longer used "
-                "(the client has one worker thread); remove it"
-            )
-
         transport = d.get("transport", "tcp")
         if transport not in _TRANSPORTS:
             raise ValueError("transport must be one of %s" % (_TRANSPORTS,))

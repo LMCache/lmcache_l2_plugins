@@ -81,10 +81,6 @@ adapter `plugin`; its status reports `"type": "autumn"`.
 | `ttl_secs` | `0` | Expiry of each stored chunk in seconds; `0` keeps chunks until they are evicted. |
 | `max_capacity_gb` | `0` | Max L2 capacity in GB for usage tracking / aggregate eviction. `0` disables tracking. |
 
-`num_workers` is no longer read (the client has one worker thread, which runs
-gets, puts and deletes one batch at a time and existence probes beside them);
-it is accepted with a warning.
-
 Authorization on, chunks expire after a day, a capacity cap:
 
 ```bash
