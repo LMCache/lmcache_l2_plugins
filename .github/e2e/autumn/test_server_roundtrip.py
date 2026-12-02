@@ -32,14 +32,14 @@ def l2_backend() -> L2Backend:
     host, port = manager.rsplit(":", 1)
     manager = f"{socket.gethostbyname(host)}:{port}"
     namespace = os.environ.get("AUTUMN_NAMESPACE", "kvc")
-    client = autumn.BatchClient(manager, scope=namespace)
+    client = autumn.EventBatchClient(manager, scope=namespace)
 
     def exists(keys: list[ObjectKey]) -> list[bool]:
         storage_keys = [
             f"{key.chunk_hash.hex()[0]}/lmcache/{encode_storage_key(key)}".encode()
             for key in keys
         ]
-        return client.exists(storage_keys)
+        return client.wait(client.submit_batch_exists(storage_keys))
 
     return L2Backend(
         adapter_config={
