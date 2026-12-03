@@ -1263,3 +1263,38 @@ def test_failed_del_append_still_deletes(root, io_plan):
     pool = make_pool(root)
     assert {k for k, _, _ in pool.live()} == {b[0]}
     pool.close()
+
+
+def test_read_blocks_bounds_each_read_and_reads_the_whole_log(
+    root, monkeypatch, io_plan
+):
+    """``test_format.py``'s test of ``read_blocks``, through the engine's log
+    reader (replay, peers and the offline reader all read logs with it):
+    reads double only up to READ_MAX_BLOCKS, and a log longer than the
+    largest read is read in full, in reads no larger than the bound."""
+    monkeypatch.setattr(pool_mod, "READ_MAX_BLOCKS", 4)
+    pdir = os.path.join(root, "pools", "a")
+    os.makedirs(pdir)
+    sb = fmt.Super(1, 3, 0x4D, fmt.log_name(3, 0x4D, 0))
+    keys = ["m@%d@" % i + "x" * (fmt.MAX_KEY_BYTES - 6) for i in range(23)]
+    recs = [
+        fmt.encode_put(
+            fmt.key_hash(k),
+            fmt.Entry((3, 0x4D, 1), i * BLOCK, 100, 7, 0, bytes(16)),
+            k,
+        )
+        for i, k in enumerate(keys)
+    ]
+    data = fmt.pack_blocks(recs, sb, 0)
+    assert len(data) == 23 * BLOCK  # the longest key: one PUT per block
+    with open(os.path.join(pdir, sb.log_name), "wb") as f:
+        f.write(data + bytes(4 * BLOCK))
+    fd = fmt.open_file(os.path.join(pdir, "super"), os.O_RDWR | os.O_CREAT)
+    try:
+        fmt.write_super(fd, sb)
+    finally:
+        os.close(fd)
+    got = native.read_pool(pdir)
+    assert [s for _, s, _ in got] == keys
+    sizes = [c[3] for c in io_plan.ops("pread", LOG)]
+    assert max(sizes) == 4 * BLOCK and sum(sizes) >= 24 * BLOCK

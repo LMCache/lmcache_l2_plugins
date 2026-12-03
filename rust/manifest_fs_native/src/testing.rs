@@ -69,17 +69,22 @@ pub static CLOSE_LOG_WAIT_S: Knob = Knob::float("CLOSE_LOG_WAIT_S", 0x4014_0000_
 pub static ROTATE_RETRY_S: Knob = Knob::float("ROTATE_RETRY_S", 0x3FF0_0000_0000_0000); // 1.0
 pub static BACKGROUND_ROTATE_KEYS: Knob = Knob::int("BACKGROUND_ROTATE_KEYS", 4096);
 pub static LIVE_CHUNK: Knob = Knob::int("LIVE_CHUNK", 256);
+// Largest log read (8 MiB). Doubling without a bound would allocate twice
+// the log, and a read past 0x7ffff000 bytes returns short, which ends a
+// replay early.
+pub static READ_MAX_BLOCKS: Knob = Knob::int("READ_MAX_BLOCKS", 2048);
 // peer set
 pub static PEERS_PER_TICK: Knob = Knob::int("PEERS_PER_TICK", 16);
 pub static MAX_PEERS: Knob = Knob::int("MAX_PEERS", 32);
 pub static DISCOVER_TICKS: Knob = Knob::int("DISCOVER_TICKS", 10);
 
-pub static KNOBS: [&Knob; 8] = [
+pub static KNOBS: [&Knob; 9] = [
     &LOG_MIN_BLOCKS,
     &CLOSE_LOG_WAIT_S,
     &ROTATE_RETRY_S,
     &BACKGROUND_ROTATE_KEYS,
     &LIVE_CHUNK,
+    &READ_MAX_BLOCKS,
     &PEERS_PER_TICK,
     &MAX_PEERS,
     &DISCOVER_TICKS,

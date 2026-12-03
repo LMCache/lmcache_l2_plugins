@@ -442,7 +442,8 @@ pub fn probe_direct(fd: Fd, offset: u64) -> R<()> {
 }
 
 /// `format.read_log`: the records of a log from `first` to its end, through
-/// `read_blocks` (one block first, doubling while every block is valid).
+/// `read_blocks` (one block first, doubling up to `READ_MAX_BLOCKS` while
+/// every block is valid).
 /// Each block's records go to `apply`; returns the next block.
 pub fn read_log_with<F: FnMut(Record)>(
     fd: Fd,
@@ -476,7 +477,7 @@ pub fn read_log_with<F: FnMut(Record)>(
         if n < want * BLOCK {
             return Ok(block_no);
         }
-        want *= 2;
+        want = (2 * want).min(testing::READ_MAX_BLOCKS.get().max(1) as usize);
     }
 }
 
