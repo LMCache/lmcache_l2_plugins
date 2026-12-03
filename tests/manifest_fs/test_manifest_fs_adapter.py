@@ -449,6 +449,30 @@ def test_recovered_usage_is_counted_once_with_identity(root, monkeypatch):
         adapter.close()
 
 
+def test_changes_before_the_identity_are_counted_once(root):
+    """Deletes and stores that land before set_backend_identity are part of
+    the one announcement: usage is what the pool holds, never less or twice."""
+    arena = Arena()
+    adapter = make_adapter(root, arena.desc())
+    keys = [key(i) for i in range(3)]
+    assert store(adapter, keys, [arena.obj((2, 8, 256, 8)) for _ in keys])
+    adapter.close()
+
+    adapter = make_adapter(root, arena.desc())
+    try:
+        adapter.delete([keys[0]])
+        assert store(adapter, [keys[1], key(9)], [arena.obj((2, 8, 256, 8))] * 2)
+        adapter.set_backend_identity("plugin")
+        rec = Recorder()
+        adapter.register_listener(rec)
+        assert sorted(k.chunk_hash for k, _ in rec.stored) == sorted(
+            k.chunk_hash for k in (keys[1], keys[2], key(9))
+        )
+        assert adapter.get_usage().total_bytes_used == sum(s for _, s in rec.stored)
+    finally:
+        adapter.close()
+
+
 # =============================================================================
 # Hung tasks and close
 # =============================================================================

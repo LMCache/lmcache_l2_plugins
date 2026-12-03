@@ -542,6 +542,20 @@ class ManifestFsL2Adapter(L2AdapterInterface):
         if keys:
             listener.on_l2_keys_stored(keys, sizes)
 
+    # Changes before the identity is set are in its one announcement of the
+    # live objects; reporting them as well would count them twice.
+    def _notify_keys_stored(self, keys: list[ObjectKey], sizes: list[int]) -> None:
+        if self._announced:
+            super()._notify_keys_stored(keys, sizes)
+
+    def _notify_keys_deleted(self, keys: list[ObjectKey], sizes: list[int]) -> None:
+        if self._announced:
+            super()._notify_keys_deleted(keys, sizes)
+
+    def _notify_keys_accessed(self, keys: list[ObjectKey]) -> None:
+        if self._announced:
+            super()._notify_keys_accessed(keys)
+
     # ------------------------------------------------------------------
     # Eviction and listing
     # ------------------------------------------------------------------
