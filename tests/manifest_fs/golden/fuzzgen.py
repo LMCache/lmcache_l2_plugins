@@ -9,9 +9,9 @@ encoders agree) must get the same answers (the decoders agree). A mismatch is
 narrowed to a chunk of ``CHUNK`` cases.
 
 An ``Encoders`` value supplies ``entry(seg, off, length, fp, crc, digest)``,
-``encode_put``, ``encode_drop``, ``encode_del``, ``pack(recs, epoch, nonce,
-first)``, ``super_encode(seq, epoch, nonce, name)`` and the decoders
-``parse(block, epoch, nonce, no, keys)`` (records as
+``key_hash(storage_key)``, ``encode_put``, ``encode_drop``, ``encode_del``,
+``pack(recs, epoch, nonce, first)``, ``super_encode(seq, epoch, nonce, name)``
+and the decoders ``parse(block, epoch, nonce, no, keys)`` (records as
 ``(1, khash, (seg, off, length, fp, crc, digest), key)``, ``(2, seg)``,
 ``(3, khash, seg, off)``, or None; raises ValueError),
 ``super_decode(block)`` (``(seq, epoch, nonce, name, version)`` or None;
@@ -83,22 +83,26 @@ def _reseal(body: bytearray) -> bytes:
 
 
 def random_records(enc: Any, rng: random.Random) -> list[bytes]:
+    """Random records. In half of the lists every PUT is one an owner writes
+    (an aligned offset, a length of at least 1, the key's own hash), so the
+    decoders accept PUTs too; in the other half PUTs are random, which they
+    refuse."""
     recs = []
+    owner_puts = rng.random() < 0.5
     for _ in range(rng.randrange(0, 60)):
         kind = rng.random()
-        e = enc.entry(
-            (rng.getrandbits(32), rng.getrandbits(64), rng.getrandbits(32)),
-            rng.getrandbits(64),
-            rng.getrandbits(64),
-            rng.getrandbits(64),
-            rng.getrandbits(32),
-            rng.randbytes(16),
-        )
+        seg = (rng.getrandbits(32), rng.getrandbits(64), rng.getrandbits(32))
+        fields = (rng.getrandbits(64), rng.getrandbits(64), rng.getrandbits(64))
+        crc, digest = rng.getrandbits(32), rng.randbytes(16)
+        if owner_puts:
+            fields = (rng.getrandbits(40) * BLOCK, rng.randrange(1, 1 << 32), fields[2])
+        e = enc.entry(seg, *fields, crc, digest)
         if kind < 0.6:
             key = "".join(rng.choice("ab@0é모") for _ in range(rng.randrange(0, 80)))
-            recs.append(enc.encode_put(rng.randbytes(16), e, key))
+            khash = enc.key_hash(key) if owner_puts else rng.randbytes(16)
+            recs.append(enc.encode_put(khash, e, key))
         elif kind < 0.8:
-            recs.append(enc.encode_drop(e[0] if isinstance(e, tuple) else e.seg))
+            recs.append(enc.encode_drop(seg))
         else:
             recs.append(enc.encode_del(rng.randbytes(16), e))
     return recs
@@ -143,6 +147,9 @@ def parse_blocks(enc: Any, seed: int, n: int = 5000) -> dict:
         ]
         d.add(bytes(block) + bytes([no]), answers)
         d.count(answers[0][0])
+        for name, a in zip(("ok_put", "ok_put_nokeys"), answers, strict=True):
+            if a[0] == "ok" and any(r[0] == 1 for r in a[1]):
+                d.count(name)  # an accepted block with a PUT
     return d.done()
 
 
@@ -151,14 +158,12 @@ def super_blocks(enc: Any, n: int = 20000) -> dict:
     rng = random.Random(9)
     d = Digests()
     for i in range(n):
-        block = bytearray(
-            enc.super_encode(
-                rng.getrandbits(64),
-                rng.getrandbits(32),
-                rng.getrandbits(63),
-                "log.%d" % i,
-            )
-        )
+        seq, epoch = rng.getrandbits(64), rng.getrandbits(32)
+        nonce = rng.getrandbits(63)
+        # Every other super names its own start's log, as an owner writes it;
+        # the others name no log of this start, which decoders refuse.
+        name = "log.%d.%016x.%d" % (epoch, nonce, i) if i % 2 else "log.%d" % i
+        block = bytearray(enc.super_encode(seq, epoch, nonce, name))
         if i % 3:
             for _ in range(rng.randrange(1, 6)):
                 block[rng.randrange(0, 96)] = rng.getrandbits(8)

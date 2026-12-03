@@ -283,7 +283,11 @@ behind store tasks. `load_priority: false` turns the limit off.
   so it cannot remove a later copy of the key; DROP removes the segment's keys
   and closes its fd, since an unlinked file holds space while open). A
   malformed valid block fails that peer until its owner writes a newer
-  `super`. A pool directory removed and recreated under the same id is
+  `super`. Malformed means anything no writer produces: an unknown record,
+  a key past the block end, a PUT of zero length, an unaligned offset or an
+  extent past 2^63, or a stored key that does not hash to its key hash. A
+  `super` naming a log of another epoch or nonce, and file names other than
+  the canonical `seg.`/`log.` names, are refused the same way. A pool directory removed and recreated under the same id is
   picked up by readers that get ESTALE (NFS) or restart; others keep missing
   its keys.
 - **One refresh thread per peer.** The tick kicks up to 16 idle peers, waits

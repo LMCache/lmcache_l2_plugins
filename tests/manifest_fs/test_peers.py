@@ -344,7 +344,11 @@ def test_reader_ignores_a_super_that_moves_back(root, monkeypatch, damage):
     assert _read(peers, y) == (None, bytes(y[2]))
     sb = read_super_of(root)
     if damage == "older":
-        _write_super(root, "a", replace(sb, seq=sb.seq - 2, log_name="log.0"))
+        _write_super(
+            root,
+            "a",
+            replace(sb, seq=sb.seq - 2, log_name=fmt.log_name(sb.epoch, sb.nonce, 0)),
+        )
     else:
         path = os.path.join(root, "pools", "a", "super")
         with open(path, "r+b") as f:

@@ -1641,7 +1641,7 @@ impl OwnerPool {
             let r = if recs.iter().any(|r| r[0] == format::REC_DROP) {
                 // The file is unlinked once its DROP commits: a later start
                 // of the pool may index it, and only super tells.
-                match read_super(g.super_fd) {
+                match self.read_super(g.super_fd) {
                     Ok(Some(cur)) if cur.epoch > g.sb.epoch => {
                         self.superseded.store(cur.epoch, Ordering::SeqCst);
                         Err(OsError::new(
@@ -1889,7 +1889,7 @@ impl OwnerPool {
                 }
             }
             testing::fault("rotate.log_written")?;
-            if let Some(cur) = read_super(g.super_fd)? {
+            if let Some(cur) = self.read_super(g.super_fd)? {
                 if cur.epoch > g.sb.epoch {
                     // A later start owns the pool (our lock did not hold):
                     // never overwrite its super; store nothing any more.
@@ -2061,10 +2061,20 @@ impl OwnerPool {
     // Eviction
     // ------------------------------------------------------------------
 
+    /// `_read_super`: the newer valid copy of super, or None. A malformed
+    /// copy, which no owner of this pool writes, is an `EIO` here: the
+    /// caller then publishes and removes nothing.
+    fn read_super(&self, fd: Fd) -> PR<Option<Super>> {
+        match read_super(fd) {
+            Err(PoolError::Corrupt(m)) => Err(OsError::new(libc::EIO, m).into()),
+            r => r,
+        }
+    }
+
     /// `_prune_unsettled`: keep only the unsettled log super names now, if
     /// it can be read (an OS error keeps them all).
     fn prune_unsettled(&self, g: &mut LogState) -> PR<()> {
-        let cur = match read_super(g.super_fd) {
+        let cur = match self.read_super(g.super_fd) {
             Ok(c) => c,
             Err(PoolError::Os(_)) => return Ok(()),
             Err(other) => return Err(other),

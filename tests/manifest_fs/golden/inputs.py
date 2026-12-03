@@ -10,7 +10,14 @@ engine. The tests rebuild the same inputs from here and ``fuzzgen.py``. The
 the pre-squash commits of this change that produced them; neither is part
 of this tree. At those commits ``pool.py``, ``peers.py`` and ``format.py``
 were identical to 9cd404b's: git blobs 5983674a (pool.py), 75205a3b
-(peers.py) and 74155f91 (format.py).
+(peers.py) and 74155f91 (format.py). When format.py came to refuse names
+and entries no writer produces (non-canonical file names, a super naming
+another start's log, a PUT of impossible geometry or with a key that does
+not hash to its key hash), ``fuzz.json`` and the ``name`` rows of
+``format2.tsv`` were made again with that format.py (the commit
+``fuzz.json`` names). ``fuzzgen.py`` then also generates PUTs and supers an
+owner writes, so the corpus still reaches the decoders' accept paths: its
+inputs changed with it.
 """
 
 # Standard

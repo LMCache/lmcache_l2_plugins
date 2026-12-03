@@ -561,7 +561,7 @@ def test_file_names_are_never_reused_across_restarts(root):
         seen |= set(out.split())
     assert len(seen) == 3 + 3
     sb = read_super_of(root)
-    stale = replace(sb, epoch=1, seq=sb.seq + 10)
+    stale = replace(sb, epoch=1, seq=sb.seq + 10, log_name=fmt.log_name(1, sb.nonce, 1))
     fd = os.open(os.path.join(root, "pools", "a", "super"), os.O_RDWR)
     for copy in (0, 1):
         os.pwrite(fd, replace(stale, seq=stale.seq + copy).encode(), copy * BLOCK)
@@ -570,6 +570,24 @@ def test_file_names_are_never_reused_across_restarts(root):
     pool.store([item(99, 100)])
     assert fmt.seg_name(pool.lookup(item(99, 1)[0]).seg) not in seen
     assert read_super_of(root).log_name not in seen
+    pool.close()
+
+
+def test_a_malformed_super_fails_a_drop_closed(root):
+    """A super copy no owner writes (CRC-valid, naming another epoch's log)
+    found before a DROP commits fails the store like a log error: nothing is
+    published or removed, and the store returns instead of raising."""
+    pool = make_pool(root)
+    _fill(pool, 0, 12)  # full: the next segment needs a drop
+    sb = read_super_of(root)
+    foreign = replace(sb, log_name=fmt.log_name(sb.epoch + 1, sb.nonce, 1))
+    fd = os.open(os.path.join(root, "pools", "a", "super"), os.O_RDWR)
+    os.pwrite(fd, foreign.encode(), ((sb.seq + 1) % 2) * BLOCK)  # the older copy
+    os.close(fd)
+    segs = pool_files(root, kind="seg.")
+    assert pool.store([item(100, QUARTER)])[1] is False
+    assert pool.log_error is not None
+    assert set(segs) <= set(pool_files(root, kind="seg."))  # none removed
     pool.close()
 
 

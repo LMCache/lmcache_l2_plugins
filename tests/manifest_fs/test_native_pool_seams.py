@@ -345,7 +345,7 @@ def test_no_put_is_acknowledged_once_a_background_switch_saw_a_later_owner(
     store.start()
     assert writing.wait(10)
     sb = read_super_of(root)
-    later = fmt.Super(sb.seq + 1, sb.epoch + 1, 1, sb.log_name)
+    later = fmt.Super(sb.seq + 1, sb.epoch + 1, 1, fmt.log_name(sb.epoch + 1, 1, 1))
     fd = fmt.open_file(os.path.join(root, "pools", "a", "super"), os.O_RDWR)
     try:
         fmt.write_super(fd, later)

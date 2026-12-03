@@ -131,6 +131,7 @@ class _Rust:
     def entry(*fields):
         return tuple(fields)
 
+    key_hash = staticmethod(n.key_hash)
     encode_put = staticmethod(n.encode_put)
     encode_drop = staticmethod(n.encode_drop)
     encode_del = staticmethod(n.encode_del)
@@ -161,17 +162,19 @@ def test_the_fuzz_corpus_is_format_py_s():
 @pytest.mark.parametrize("seed", range(4))
 def test_parse_block_differential_fuzz(seed):
     """Valid, mutated and resealed blocks: format.py's accept or reject
-    decision and records, with every outcome reached."""
+    decision and records, with every outcome reached, accepted PUTs (with
+    and without keys) included."""
     _frozen("parse_block_seed%d" % seed)
     counts = FROZEN_FUZZ["families"]["parse_block_seed%d" % seed]["counts"]
-    assert set(counts) == {"none", "err", "ok"}
+    assert set(counts) == {"none", "err", "ok", "ok_put", "ok_put_nokeys"}
 
 
 def test_super_decode_differential_fuzz():
     """Supers, mutated and resealed: format.py's answer, a corrupt super of
     another format version included."""
     _frozen("super_decode")
-    assert FROZEN_FUZZ["families"]["super_decode"]["counts"]["corrupt"] > 0
+    counts = FROZEN_FUZZ["families"]["super_decode"]["counts"]
+    assert counts["corrupt"] > 0 and counts["ok"] > 0
 
 
 def test_pack_blocks_matches_and_rejects_like_format_py():

@@ -8,7 +8,7 @@
 //! spans blocks; a batch starts a new block. Every block ends with the zlib
 //! CRC-32 of its padded body.
 
-use crate::checks::{crc32, PayloadChecks};
+use crate::checks::{crc32, key_hash, PayloadChecks};
 
 pub const BLOCK: usize = 4096;
 pub const FORMAT_VERSION: u32 = 2;
@@ -30,6 +30,8 @@ pub const DROP_SIZE: usize = 17; // <BIQI
 pub const DEL_SIZE: usize = 41; // <B16sIQIQ
 /// Longest storage key a PUT can carry: a record never spans blocks.
 pub const MAX_KEY_BYTES: usize = BODY_END - BLK_SIZE - PUT_SIZE;
+/// Largest end of an object in its segment: file offsets are signed 64-bit.
+pub const MAX_OFF: u64 = (1 << 63) - 1;
 /// Bytes of records one block holds.
 pub const BLOCK_ROOM: usize = BODY_END - BLK_SIZE;
 
@@ -212,7 +214,9 @@ pub fn log_name(epoch: u32, nonce: u64, n: u64) -> String {
     format!("log.{epoch}.{nonce:016x}.{n}")
 }
 
-/// `SEG_NAME` / `LOG_NAME` fullmatch: `<prefix>.(\d+).([0-9a-f]{16}).(\d+)`.
+/// `SEG_NAME` / `LOG_NAME` fullmatch:
+/// `<prefix>.(0|[1-9]\d*).([0-9a-f]{16}).(0|[1-9]\d*)`, only the names
+/// `seg_name`/`log_name` write: one file has one id.
 ///
 /// Returns the epoch and the trailing number as decimal strings' values,
 /// saturating at u64::MAX (Python's ints are unbounded; an epoch that large
@@ -224,7 +228,10 @@ pub fn parse_name(name: &str, prefix: &str) -> Option<(u64, u64, u64)> {
     let mut it = rest.splitn(3, '.');
     let (a, b, c) = (it.next()?, it.next()?, it.next()?);
     let dec = |s: &str| -> Option<u64> {
-        if s.is_empty() || !s.bytes().all(|x| x.is_ascii_digit()) {
+        if s.is_empty()
+            || !s.bytes().all(|x| x.is_ascii_digit())
+            || (s.len() > 1 && s.starts_with('0'))
+        {
             return None;
         }
         Some(s.bytes().fold(0u64, |acc, x| {
@@ -343,13 +350,24 @@ impl Super {
         let end = raw.iter().rposition(|&b| b != 0).map_or(0, |p| p + 1);
         let name = std::str::from_utf8(&raw[..end])
             .map_err(|e| FormatError::Value(format!("super log name is not UTF-8: {e}")))?;
-        Ok(Some(Super {
+        let sb = Super {
             seq: rd_u64(body, 12),
             epoch: rd_u32(body, 20),
             nonce: rd_u64(body, 24),
             log_name: name.to_owned(),
             version,
-        }))
+        };
+        if !sb.log_name.is_empty()
+            && parse_name(&sb.log_name, "log")
+                .is_none_or(|(e, n, _)| (e, n) != (sb.epoch as u64, sb.nonce))
+        {
+            // A log of another epoch, or a path, is never this pool's.
+            return Err(FormatError::Corrupt(format!(
+                "invalid log name in super: {:?}",
+                sb.log_name
+            )));
+        }
+        Ok(Some(sb))
     }
 }
 
@@ -523,6 +541,15 @@ pub fn parse_block_with<F: FnMut(Record)>(
                 } else {
                     String::new()
                 };
+                // Owners write neither: an extent the format cannot read, or
+                // a key that does not hash to its key hash.
+                let end = off as u128 + (length as u128).div_ceil(BLOCK as u128) * BLOCK as u128;
+                if length == 0 || !off.is_multiple_of(BLOCK as u64) || end > MAX_OFF as u128 {
+                    return Err(FormatError::Value("invalid entry geometry".into()));
+                }
+                if keys && key_hash(key.as_bytes()) != khash {
+                    return Err(FormatError::Value("storage key hash mismatch".into()));
+                }
                 pos += klen;
                 let e = Entry {
                     seg,
@@ -595,7 +622,10 @@ mod tests {
         };
         let recs: Vec<Vec<u8>> = (0..200)
             .map(|i| match i % 3 {
-                0 => encode_put(&[i as u8; 16], &e, format!("key{i}").as_bytes()),
+                0 => {
+                    let key = format!("key{i}");
+                    encode_put(&key_hash(key.as_bytes()), &e, key.as_bytes())
+                }
                 1 => encode_drop((i, 1, 2)),
                 _ => encode_del(&[i as u8; 16], &e),
             })
@@ -646,9 +676,9 @@ mod tests {
         }
         let mut buf = vec![0u8; 2 * BLOCK];
         assert_eq!(newest(&buf), None);
-        let older = sb(10, 1, "log.1.0000000000000001.0");
+        let older = sb(10, 1, "log.1.0000000000000007.0");
         put(&mut buf, &older);
-        let newer = sb(11, 1, "log.3.000000000000004d.2");
+        let newer = sb(11, 1, "log.1.0000000000000007.2");
         put(&mut buf, &newer);
         assert_eq!(newest(&buf), Some(newer.clone()));
         // Tear the newer copy: the older one, still complete, is used.
@@ -659,9 +689,78 @@ mod tests {
         buf[at..at + 64].fill(0xff);
         assert_eq!(newest(&buf), None);
         // A higher epoch wins over a higher seq.
-        let later = sb(2, 4, "log.4.0000000000000001.0");
+        let later = sb(2, 4, "log.4.0000000000000007.0");
         put(&mut buf, &later);
-        put(&mut buf, &sb(9, 3, "log.3.0000000000000001.0"));
+        put(&mut buf, &sb(9, 3, "log.3.0000000000000007.0"));
         assert_eq!(newest(&buf), Some(later));
+    }
+
+    /// `test_format.py::test_names_and_entries_no_writer_produces_fail_closed`:
+    /// only canonical file names; a super naming another epoch's log; a PUT
+    /// whose geometry cannot be read or whose key does not hash to its key
+    /// hash.
+    #[test]
+    fn names_and_entries_no_writer_produces_fail_closed() {
+        for bad in ["seg.03.000000000000abcd.9", "seg.3.000000000000abcd.09"] {
+            assert!(!is_seg_name(bad), "{bad}");
+        }
+        assert!(!is_log_name("log.03.000000000000004d.1"));
+        assert!(is_seg_name("seg.0.000000000000abcd.0"));
+        let sb = |name: &str| Super::new(5, 3, 0x4d, name.into());
+        for name in [
+            "log.4.000000000000004d.1",
+            "../x",
+            "log.03.000000000000004d.1",
+        ] {
+            assert!(
+                matches!(
+                    Super::decode(&sb(name).encode()),
+                    Err(FormatError::Corrupt(_))
+                ),
+                "{name}"
+            );
+        }
+        assert_eq!(Super::decode(&sb("").encode()).unwrap(), Some(sb("")));
+        let e = Entry {
+            seg: (3, 0x4d, 1),
+            off: 8192,
+            length: 5000,
+            fmt_fp: 9,
+            crc: 1,
+            digest: [2; 16],
+        };
+        let key = b"m@0@0@00";
+        let parse = |e: &Entry, khash: &KeyHash, keys: bool| {
+            let data = pack_blocks(&[encode_put(khash, e, key)], 3, 0x4d, 0).unwrap();
+            parse_block(&data, 3, 0x4d, 0, keys)
+        };
+        let kh = key_hash(key);
+        for bad in [
+            Entry { length: 0, ..e },
+            Entry {
+                off: e.off + 1,
+                ..e
+            },
+            Entry {
+                off: (1 << 63) - BLOCK as u64,
+                ..e
+            },
+        ] {
+            let err = parse(&bad, &kh, true).unwrap_err();
+            assert!(err.to_string().contains("geometry"), "{err}");
+        }
+        let other = key_hash(b"m@0@0@01");
+        let err = parse(&e, &other, true).unwrap_err();
+        assert!(err.to_string().contains("hash mismatch"), "{err}");
+        let recs = parse(&e, &other, false).unwrap().unwrap();
+        assert_eq!(
+            recs,
+            vec![Record::Put {
+                khash: other,
+                e,
+                key: String::new()
+            }]
+        );
+        assert!(parse(&e, &kh, true).unwrap().is_some());
     }
 }
