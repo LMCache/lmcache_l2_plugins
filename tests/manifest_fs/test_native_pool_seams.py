@@ -1164,6 +1164,40 @@ def test_two_stores_that_need_one_new_segment_drop_one(root, io_plan):
     pool.close()
 
 
+def test_room_a_failed_store_gives_back_is_used_before_evicting(root, io_plan):
+    """A store that finds the pool full while another store's failed batch
+    still holds a new segment places into the room that batch gives back,
+    instead of dropping a published segment."""
+    pool = make_pool(root)
+    _fill(pool, 0, 8)  # two full segments; the third is free
+    # a's writes run on the engine's write threads; big's on the caller's.
+    held = io_plan.block_then_fail(
+        "pwrite",
+        SEG_FILE,
+        errno.ENOSPC,
+        times=None,
+        when=lambda: (thread_name() or "").startswith("lmcache-manifest-fs-write"),
+    )
+    batch = [item(100, SEG // 2), item(101, QUARTER)]
+    a = threading.Thread(target=pool.store, args=(batch,))
+    a.start()
+    assert held.entered.wait(10)  # a's new segment takes the free third
+
+    def evict_after_a(op, path, offset, length):
+        held.release.set()
+        a.join(10)  # a sealed and removed its segment meanwhile
+
+    io_plan.call("point", "evict", fn=evict_after_a)
+    big = item(200, SEG // 2)  # does not fit after a's batch
+    assert pool.store([big])[1]
+    assert not a.is_alive()
+    assert pool.status()["dropped_segments"] == 0
+    for i in range(8):
+        assert read_back(pool, item(i, QUARTER))[0] is None
+    assert read_back(pool, big) == (None, bytes(big[2]))
+    pool.close()
+
+
 def test_run_all_waits_for_running_calls_before_an_interrupt(root, io_plan):
     """An interrupt of the caller while a call runs is raised only after the
     call ended (its buffers are still in use until then): a store's object

@@ -344,6 +344,9 @@ behind store tasks. `load_priority: false` turns the limit off.
   and the queue is reported in order before the call returns (a store before
   its segments can drop). So LMCache never sees a key deleted or dropped
   before its store, and usage follows the index.
+- A store that finds the pool full places again, instead of dropping, when
+  room came back meanwhile: a drop, or a failed batch of another store that
+  sealed its segment or removed the empty segment it left.
 - This is FIFO at segment granularity, and hits do not keep an object. In a
   trace simulation of 4 servers with random routing (simulation script and
   results in the PR; Mooncake toolagent and conversation, Bailian traceA and

@@ -593,6 +593,8 @@ struct Inner {
     seg_n: u32,
     dropped_segments: u64,
     sealed: u64,
+    /// Times the segments' total size went down (`_freed`).
+    freed: u64,
     /// Index changes not reported yet, `(kind, storage keys, sizes)`, queued
     /// as they happen; `report` drains them in that order.
     events: VecDeque<IndexEvent>,
@@ -865,6 +867,7 @@ impl OwnerPool {
                 seg_n: 0,
                 dropped_segments: 0,
                 sealed: 0,
+                freed: 0,
                 events: VecDeque::new(),
             }),
             log: TimedMutex::new(LogState {
@@ -1067,7 +1070,7 @@ impl OwnerPool {
                     match self.place(&mut inner, it.src.len() as u64, it.fp) {
                         None => {
                             // Needs a new segment beyond the capacity.
-                            seen = inner.dropped_segments;
+                            seen = inner.freed;
                             break;
                         }
                         Some(at) => {
@@ -1122,6 +1125,7 @@ impl OwnerPool {
                     // against the capacity and push published segments out.
                     inner.segs_pop(&seg);
                     inner.size_pop(&seg);
+                    inner.freed += 1;
                     empty.push(seg);
                     if let Some(fd) = inner.seg_fds.remove(&seg) {
                         late.push(fd);
@@ -1572,7 +1576,11 @@ impl OwnerPool {
                 if s == seg {
                     inner.open[i] = None;
                     // It counts only what was placed in it from now on.
-                    inner.size_set(seg, next.max(B));
+                    let size = next.max(B);
+                    if size < inner.seg_size[&seg] {
+                        inner.size_set(seg, size);
+                        inner.freed += 1;
+                    }
                     inner.sealed += 1;
                 }
             }
@@ -2134,9 +2142,10 @@ impl OwnerPool {
         Ok(())
     }
 
-    /// `_evict_one`: make room for a placement that failed when `seen`
-    /// segments had dropped. True if a segment dropped since (by another
-    /// store, or now: the oldest one no store is using).
+    /// `_evict_one`: make room for a placement that failed when `freed`
+    /// was `seen`. True if room was made since (a drop, a seal or a removed
+    /// empty segment by another store, or now: a drop of the oldest segment
+    /// no store is using).
     fn evict_one(&self, seen: u64) -> PR<bool> {
         if sys::hook_armed() {
             // Test seam (`OwnerPool._evict_one` in the Python engine's tests).
@@ -2148,8 +2157,8 @@ impl OwnerPool {
             if self.is_closed() || self.superseded() != 0 {
                 return Ok(false); // a later owner may index these segments
             }
-            if inner.dropped_segments != seen {
-                return Ok(true); // another store made room: place again first
+            if inner.freed != seen {
+                return Ok(true); // room was made meanwhile: place again first
             }
             let busy: HashSet<SegId> = inner
                 .open
@@ -2206,6 +2215,7 @@ impl OwnerPool {
             }
             inner.size_pop(&victim);
             inner.dropped_segments += 1;
+            inner.freed += 1;
             if !gone.is_empty() {
                 let (skeys, sizes) = gone.into_iter().unzip();
                 inner.events.push_back(("dropped", skeys, sizes));
