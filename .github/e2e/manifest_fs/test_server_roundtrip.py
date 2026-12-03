@@ -37,35 +37,12 @@ def _adapter_config(root: str, pool_id: str) -> dict[str, object]:
 
 
 def _pool_keys(root: str, pool_id: str) -> set[bytes]:
-    """Replay a pool's manifest from disk: the key hashes it holds now."""
+    """The key hashes a pool holds now, read from disk by the engine's
+    offline reader (no lock, no writes)."""
     # First Party
-    from lmcache_l2_plugins.manifest_fs import format as fmt
+    from lmcache_l2_plugins.manifest_fs import native
 
-    pool_dir = os.path.join(root, "pools", pool_id)
-    try:
-        fd = os.open(os.path.join(pool_dir, "super"), os.O_RDONLY)
-    except FileNotFoundError:
-        return set()
-    try:
-        sb = fmt.read_super(fd)
-    finally:
-        os.close(fd)
-    if sb is None or not sb.log_name:
-        return set()
-    fd = os.open(os.path.join(pool_dir, sb.log_name), os.O_RDONLY)
-    try:
-        recs, _ = fmt.read_log(fd, sb, 0, keys=False)
-    finally:
-        os.close(fd)
-    live: dict[bytes, tuple] = {}
-    for rec in recs:
-        if rec[0] == fmt.REC_PUT:
-            live[rec[1]] = (rec[2].seg, rec[2].off)
-        elif rec[0] == fmt.REC_DEL and live.get(rec[1]) == (rec[2], rec[3]):
-            del live[rec[1]]
-        elif rec[0] == fmt.REC_DROP:
-            live = {k: v for k, v in live.items() if v[0] != rec[1]}
-    return set(live)
+    return {k for k, _, _ in native.read_pool(os.path.join(root, "pools", pool_id))}
 
 
 def _backend(root: str, pool_id: str) -> L2Backend:
@@ -73,11 +50,11 @@ def _backend(root: str, pool_id: str) -> L2Backend:
     from lmcache.v1.distributed.key_codec import encode_storage_key
 
     # First Party
-    from lmcache_l2_plugins.manifest_fs import format as fmt
+    from lmcache_l2_plugins.manifest_fs import native
 
     def exists(keys: list[ObjectKey]) -> list[bool]:
         held = _pool_keys(root, pool_id)
-        return [fmt.key_hash(encode_storage_key(k)) in held for k in keys]
+        return [native.key_hash(encode_storage_key(k)) in held for k in keys]
 
     return L2Backend(
         adapter_config=_adapter_config(root, pool_id),

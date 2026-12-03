@@ -46,5 +46,22 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Test the manifest_fs engine (Rust)
+        # Unit and golden-vector tests of the crate, its format and lints.
+        working-directory: rust/manifest_fs_native
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked --release --no-default-features
+
+      - name: Build the manifest_fs engine wheel
+        # The manifest_fs extra pins lmcache-manifest-fs-native, built from
+        # rust/manifest_fs_native; uv finds it through UV_FIND_LINKS.
+        run: |
+          python -m pip install "maturin==1.16.0"
+          maturin build --release --manifest-path rust/manifest_fs_native/Cargo.toml \
+            --out "$RUNNER_TEMP/engine"
+          echo "UV_FIND_LINKS=$RUNNER_TEMP/engine" >> "$GITHUB_ENV"
+
       - name: Verify installed plugins
         run: python -m build_support.verify_package .

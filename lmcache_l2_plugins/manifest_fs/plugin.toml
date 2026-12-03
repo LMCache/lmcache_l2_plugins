@@ -1,6 +1,7 @@
 # Packaging and CPU verification requirements for this plugin only.
-# isal is the hardware crc32; without it the plugin uses zlib.crc32 (same values).
-dependencies = ["lmcache>=0.5.7", "isal>=1.6", "xxhash>=3.0"]
+# The engine is the Rust wheel lmcache-manifest-fs-native, pinned exactly: the
+# shell checks the version at import (manifest_fs/native.py, ENGINE_VERSION).
+dependencies = ["lmcache>=0.5.7", "lmcache-manifest-fs-native==0.1.0"]
 
 [verification]
 imports = ["lmcache_l2_plugins.manifest_fs"]

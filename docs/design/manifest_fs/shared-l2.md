@@ -283,7 +283,11 @@ behind store tasks. `load_priority: false` turns the limit off.
   so it cannot remove a later copy of the key; DROP removes the segment's keys
   and closes its fd, since an unlinked file holds space while open). A
   malformed valid block fails that peer until its owner writes a newer
-  `super`. A pool directory removed and recreated under the same id is
+  `super`. Malformed means anything no writer produces: an unknown record,
+  a key past the block end, a PUT of zero length, an unaligned offset or an
+  extent past 2^63, or a stored key that does not hash to its key hash. A
+  `super` naming a log of another epoch or nonce, and file names other than
+  the canonical `seg.`/`log.` names, are refused the same way. A pool directory removed and recreated under the same id is
   picked up by readers that get ESTALE (NFS) or restart; others keep missing
   its keys.
 - **One refresh thread per peer.** The tick kicks up to 16 idle peers, waits
@@ -335,13 +339,14 @@ behind store tasks. `load_priority: false` turns the limit off.
   segment can drop (all are in use by stores), the objects that do not fit
   fail the task; LMCache retries them later. A batch of keys that are all
   stored already drops nothing.
-- A store reports its keys to LMCache before its segments can drop, and a
-  drop reports its keys after DROP, so LMCache never sees a drop before the
-  store of the same object. Deletes and self-heal are not ordered with a
-  store of the same key that is between publish and its report: in that race
-  a listener can count a deleted key as stored (or miss a re-stored one)
-  until the next listing; loads are not affected, as they use the pool's
-  index.
+- Index changes are reported to LMCache in the order they happen: each
+  store, delete, self-heal and drop queues its keys as it changes the index,
+  and the queue is reported in order before the call returns (a store before
+  its segments can drop). So LMCache never sees a key deleted or dropped
+  before its store, and usage follows the index.
+- A store that finds the pool full places again, instead of dropping, when
+  room came back meanwhile: a drop, or a failed batch of another store that
+  sealed its segment or removed the empty segment it left.
 - This is FIFO at segment granularity, and hits do not keep an object. In a
   trace simulation of 4 servers with random routing (simulation script and
   results in the PR; Mooncake toolagent and conversation, Bailian traceA and
@@ -392,13 +397,14 @@ behind store tasks. `load_priority: false` turns the limit off.
   space, never wrong bytes (§5).
 - **Zombie owner** (stopped, then resumed after another start took over): it
   appends to its own segments and old log, which readers no longer follow;
-  its new objects are lost, not mixed. Until it sees the later epoch it may
-  also drop segments the successor replayed (their keys then miss). Before
-  it writes `super` it reads it, and if a later epoch is there it stops
-  storing and dropping for good. That narrows but
-  does not close the window: a successor that starts between the read and
-  the write can have its `super` copy overwritten; readers and the next
-  start then follow the zombie's log, which costs misses, never wrong bytes.
+  its new objects are lost, not mixed. Before it writes `super`, and before
+  it commits a `DROP` (whose segment file it then unlinks), it reads `super`;
+  if a later epoch is there it stops storing and dropping for good, and the
+  segment stays for the successor that may index it. That narrows but does
+  not close the window: a successor that starts between the read and the
+  write can have its `super` copy overwritten or a replayed segment dropped;
+  readers and the next start then follow the zombie's log, or the dropped
+  keys miss, which costs misses, never wrong bytes.
 - **Hung peer pool:** only the reads of that pool fail (§6). A hang of the
   own pool's files blocks its stores. Adapter `close()` waits `CLOSE_WAIT_S`
   for stuck tasks, then raises; a store still writing keeps its segment's fd
@@ -441,6 +447,19 @@ disable client caching, Lustre `flock`).
 
 ## 10. Limits and follow-ups
 
+- **L1 buffer lifetime:** LMCache holds a task's L1 buffers for a TTL (read
+  300 s for stores, write 600 s for loads) and may reuse them after it,
+  without telling the adapter. A store whose writes end after
+  `max_task_age_s` (default 240, counted from submit) publishes nothing,
+  since its payloads may then have been read from another object's bytes,
+  and seals the segments it placed into (counted in `expired_stores`); one
+  that starts late places, drops and writes nothing. Each read into L1
+  checks the age right before it is issued, so a load past it reads nothing
+  more (a miss, reason `expired`). Not covered: a single read into L1
+  blocked longer than the margin, and buffers LMCache frees before the TTL
+  (a prefetch it aborts, a store controller it closes, with adapter tasks
+  still running). Closing those needs LMCache to cancel a task or to hold
+  its buffers until it ends.
 - **Weight updates (`clear()`):** not implemented. Under a weight update an
   old object is wrong KV even though it validates. The preferred fix is a
   weight version in the LMCache key (cache salt or model id per step), which

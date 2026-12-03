@@ -17,6 +17,7 @@ import threading
 import time
 
 # Third Party
+from engines import native_threads, pool_mod
 from lmcache.v1.distributed.api import (
     MemoryLayoutDesc,
     MemoryResidency,
@@ -36,6 +37,7 @@ from lmcache.v1.memory_management import (
 )
 from lmcache.v1.mp_observability.event_bus import get_event_bus
 from lmcache.v1.platform import consume_fd
+import diskfmt as fmt
 import pytest
 import torch
 
@@ -45,9 +47,6 @@ from lmcache_l2_plugins.manifest_fs import (
     ManifestFsL2AdapterConfig,
 )
 from lmcache_l2_plugins.manifest_fs import adapter as adapter_mod
-from lmcache_l2_plugins.manifest_fs import format as fmt
-from lmcache_l2_plugins.manifest_fs import peers as peers_mod
-from lmcache_l2_plugins.manifest_fs import pool as pool_mod
 
 _EMPTY_LAYOUT = MemoryLayoutDesc(shapes=[], dtypes=[])
 GiB = 1 << 30
@@ -210,6 +209,21 @@ def test_loader_builds_the_typed_config(root):
         {"root": "/x", "pool_id": "a", "capacity_gb": 1, "num_workers": 0},
         {"root": "/x", "pool_id": "a", "capacity_gb": 1, "num_workers": True},
         {"root": "/x", "pool_id": "a", "capacity_gb": 1, "open_segments": 0},
+        {"root": "/x", "pool_id": "a", "capacity_gb": 1, "max_task_age_s": 0},
+        # NaN and inf would turn the task-age check off.
+        {
+            "root": "/x",
+            "pool_id": "a",
+            "capacity_gb": 1,
+            "max_task_age_s": float("nan"),
+        },
+        {
+            "root": "/x",
+            "pool_id": "a",
+            "capacity_gb": 1,
+            "max_task_age_s": float("inf"),
+        },
+        {"root": "/x", "pool_id": "a", "capacity_gb": float("nan")},
     ],
 )
 def test_invalid_config_is_rejected(fields):
@@ -345,6 +359,75 @@ def test_delete_notifies_each_deleted_key_once(root):
         adapter.close()
 
 
+def test_a_store_that_outlives_its_buffers_publishes_nothing(root, monkeypatch):
+    """LMCache may reuse a store's L1 buffers once its read TTL lapses: a
+    store whose writes end after max_task_age_s publishes nothing, so no key
+    names bytes another object may have put in those buffers."""
+    arena = Arena()
+    adapter = make_adapter(root, arena.desc(), max_task_age_s=0.2)
+    main = threading.current_thread()
+
+    def hook(point):
+        if point == "store.after_data" and threading.current_thread() is not main:
+            time.sleep(0.4)  # the writes end past the deadline
+
+    monkeypatch.setattr(pool_mod, "fault_hook", hook)
+    try:
+        assert not store(adapter, [key(1)], [arena.obj((4, 1024))])
+        assert lookup(adapter, [key(1)]) == [False]
+        monkeypatch.setattr(pool_mod, "fault_hook", None)
+        assert store(adapter, [key(2)], [arena.obj((4, 1024))])  # in time
+    finally:
+        adapter.close()
+
+
+def test_a_load_past_its_task_age_leaves_l1_untouched(root):
+    """A load that starts after max_task_age_s reads nothing into its L1
+    buffer, which LMCache may have given to another object, and misses."""
+    arena = Arena()
+    adapter = make_adapter(root, arena.desc())
+    try:
+        assert store(adapter, [key(1)], [arena.obj((4, 1024), fill=1.0)])
+        # Every task is past its age at start.
+        adapter._engine.set_max_task_age_s(-1.0)
+        dst = arena.obj((4, 1024), fill=7.0)
+        assert load(adapter, [key(1)], [dst]) == [False]
+        assert bool((dst.tensor == 7.0).all())
+    finally:
+        adapter.close()
+
+
+def test_a_delete_during_a_store_is_reported_after_it(root, monkeypatch):
+    """A delete between a store's publish and its report is reported after
+    that store: listeners and usage end with the key gone."""
+    arena = Arena()
+    adapter = make_adapter(root, arena.desc())
+    rec = Recorder()
+    adapter.set_backend_identity("plugin")
+    adapter.register_listener(rec)
+    published, deleted = threading.Event(), threading.Event()
+    main = threading.current_thread()
+
+    def hook(point):
+        if point == "store.after_put" and threading.current_thread() is not main:
+            published.set()
+            assert deleted.wait(10)
+
+    monkeypatch.setattr(pool_mod, "fault_hook", hook)
+    try:
+        tid = adapter.submit_store_task([key(1)], [arena.obj((4, 1024))])
+        assert published.wait(10)
+        adapter.delete([key(1)])
+        deleted.set()
+        wait_fd(adapter.get_store_event_fd())
+        assert adapter.pop_completed_store_tasks()[tid].is_successful()
+        assert [k for k, _ in rec.stored] == [key(1)] and rec.deleted == [key(1)]
+        assert adapter.get_usage().total_bytes_used == 0
+    finally:
+        deleted.set()
+        adapter.close()
+
+
 def test_dropped_segments_are_reported_and_usage_follows_the_pool(root):
     """The pool drops whole segments by itself; the adapter reports each
     dropped key, so LMCache's usage always equals the listed objects."""
@@ -450,32 +533,55 @@ def test_recovered_usage_is_counted_once_with_identity(root, monkeypatch):
         adapter.close()
 
 
-def test_log_error_reports_unhealthy_until_a_new_log_works(root, monkeypatch):
-    """A pool whose manifest log cannot be written stops storing and says
-    so; once a new log can be started, it stores and is healthy again."""
-    monkeypatch.setattr(pool_mod, "LOG_MIN_BLOCKS", 1)  # 4-block logs
-    monkeypatch.setattr(pool_mod, "ROTATE_RETRY_S", 0.0)
+def test_changes_before_the_identity_are_counted_once(root):
+    """Deletes and stores that land before set_backend_identity are part of
+    the one announcement: usage is what the pool holds, never less or twice."""
     arena = Arena()
-    adapter = make_adapter(root, arena.desc(), num_workers=1)
+    adapter = make_adapter(root, arena.desc())
+    keys = [key(i) for i in range(3)]
+    assert store(adapter, keys, [arena.obj((2, 8, 256, 8)) for _ in keys])
+    adapter.close()
 
-    real_super = fmt.write_super
-
-    def broken(fd, sb):
-        raise OSError(5, "super not writable")
-
-    monkeypatch.setattr(fmt, "write_super", broken)
+    adapter = make_adapter(root, arena.desc())
     try:
-        assert adapter.report_status()["is_healthy"]
-        for i in range(10):
-            store(adapter, [key(i)], [arena.obj((4, 256))])
-        status = adapter.report_status()
-        assert not status["is_healthy"] and status["log_error"]
-        assert not store(adapter, [key(99)], [arena.obj((4, 256))])
-        monkeypatch.setattr(fmt, "write_super", real_super)
-        assert store(adapter, [key(100)], [arena.obj((4, 256))])
-        assert adapter.report_status()["is_healthy"]
+        adapter.delete([keys[0]])
+        assert store(adapter, [keys[1], key(9)], [arena.obj((2, 8, 256, 8))] * 2)
+        adapter.set_backend_identity("plugin")
+        rec = Recorder()
+        adapter.register_listener(rec)
+        assert sorted(k.chunk_hash for k, _ in rec.stored) == sorted(
+            k.chunk_hash for k in (keys[1], keys[2], key(9))
+        )
+        assert adapter.get_usage().total_bytes_used == sum(s for _, s in rec.stored)
     finally:
-        monkeypatch.undo()
+        adapter.close()
+
+
+def test_a_store_in_flight_at_the_identity_is_counted_once(root, monkeypatch):
+    """A store published before set_backend_identity and reported after it
+    is counted once: in the announcement, not again by its own report."""
+    arena = Arena()
+    adapter = make_adapter(root, arena.desc())
+    published, identified = threading.Event(), threading.Event()
+    main = threading.current_thread()
+
+    def hook(point):
+        if point == "store.after_put" and threading.current_thread() is not main:
+            published.set()
+            assert identified.wait(10)
+
+    monkeypatch.setattr(pool_mod, "fault_hook", hook)
+    try:
+        tid = adapter.submit_store_task([key(1)], [arena.obj((4, 1024))])
+        assert published.wait(10)
+        adapter.set_backend_identity("plugin")
+        identified.set()
+        wait_fd(adapter.get_store_event_fd())
+        assert adapter.pop_completed_store_tasks()[tid].is_successful()
+        live = sum(e.alloc for _, _, e in adapter._pool.live())
+        assert live > 0 and adapter.get_usage().total_bytes_used == live
+    finally:
+        identified.set()
         adapter.close()
 
 
@@ -570,20 +676,6 @@ def test_close_returns_while_a_store_hangs(root, monkeypatch):
         adapter.close()
 
 
-def _hang_peer_reads(monkeypatch):
-    """Block every peer read until the returned event is set."""
-    entered, release = threading.Semaphore(0), threading.Event()
-    real = peers_mod.read_object
-
-    def hang(*args):
-        entered.release()
-        release.wait(30)
-        return real(*args)
-
-    monkeypatch.setattr(peers_mod, "read_object", hang)
-    return entered, release
-
-
 def _wait_peer_lookup(adapter, keys):
     deadline = time.monotonic() + 10
     while lookup(adapter, keys) != [True] * len(keys):
@@ -591,110 +683,8 @@ def _wait_peer_lookup(adapter, keys):
         time.sleep(0.05)
 
 
-def test_hung_peer_loads_leave_own_stores_and_loads_running(root, monkeypatch):
-    """Loads stuck on another pool's file take none of the threads this
-    pool's stores and loads run on."""
-    arena = Arena()
-    a = make_adapter(root, arena.desc(), pool_id="a", refresh_ms=50)
-    # refresh_ms far above the gap between the two loads below: neither may
-    # count as stuck (and be refused as busy) before both are in the hook.
-    # Three peer threads: two loads may hang on one peer (max_reads - 1).
-    b = make_adapter(root, arena.desc(), pool_id="b", refresh_ms=1000, num_workers=3)
-    release = None
-    try:
-        peer_keys = [key(1)]
-        assert store(a, peer_keys, [arena.obj((2, 8, 256, 8), fill=1.0)])
-        _wait_peer_lookup(b, peer_keys)
-        entered, release = _hang_peer_reads(monkeypatch)
-        for _ in range(2):  # both load threads, inside the uncapped window
-            b.submit_load_task(peer_keys, [arena.obj((2, 8, 256, 8))])
-        assert entered.acquire(timeout=10) and entered.acquire(timeout=10)
-        own = [key(2)]
-        assert store(b, own, [arena.obj((2, 8, 256, 8), fill=2.0)])
-        assert load(b, own, [arena.obj((2, 8, 256, 8))]) == [True]
-    finally:
-        if release is not None:
-            release.set()
-        b.close()
-        a.close()
-
-
-def test_close_returns_while_a_peer_load_hangs(root, monkeypatch):
-    """A load stuck on a peer's file does not block close; close raises, as
-    the load may still write its L1 buffer."""
-    monkeypatch.setattr(adapter_mod, "CLOSE_WAIT_S", 0.5)
-    arena = Arena()
-    a = make_adapter(root, arena.desc(), pool_id="a", refresh_ms=50)
-    b = make_adapter(root, arena.desc(), pool_id="b", refresh_ms=50)
-    release = None
-    try:
-        keys = [key(1)]
-        assert store(a, keys, [arena.obj((2, 8, 256, 8), fill=1.0)])
-        _wait_peer_lookup(b, keys)
-        entered, release = _hang_peer_reads(monkeypatch)
-        b.submit_load_task(keys, [arena.obj((2, 8, 256, 8))])
-        assert entered.acquire(timeout=10)
-        raised = _close_within(b, 5)
-        assert len(raised) == 1 and isinstance(raised[0], RuntimeError)
-    finally:
-        if release is not None:
-            release.set()
-        a.close()
-
-
-def test_own_only_load_of_a_key_deleted_before_it_runs_misses(root, monkeypatch):
-    """A load submitted with every key in this pool runs on this pool's
-    threads; a key deleted before it runs misses as absent and never reads
-    another pool's files from those threads, even if a peer has it."""
-    arena = Arena()
-    a = make_adapter(root, arena.desc(), pool_id="a", refresh_ms=50, num_workers=1)
-    b = make_adapter(root, arena.desc(), pool_id="b", refresh_ms=50)
-    release = None
-    try:
-        k = [key(1)]
-        assert store(b, k, [arena.obj((2, 8, 256, 8), fill=1.0)])
-        assert store(a, k, [arena.obj((2, 8, 256, 8), fill=1.0)])
-        peer_reads = []
-        real = peers_mod.read_object
-
-        def spy(*args):
-            peer_reads.append(args)
-            return real(*args)
-
-        monkeypatch.setattr(peers_mod, "read_object", spy)
-        assert store(a, [key(2)], [arena.obj((2, 8, 256, 8), fill=2.0)])
-        entered, release = threading.Event(), threading.Event()
-        real_read = a._pool.read
-
-        def hang_once(*args):
-            if not entered.is_set():
-                entered.set()
-                release.wait(10)
-            return real_read(*args)
-
-        monkeypatch.setattr(a._pool, "read", hang_once)
-        # holds a's only own-load thread
-        a.submit_load_task([key(2)], [arena.obj((2, 8, 256, 8))])
-        assert entered.wait(10)
-        tid = a.submit_load_task(k, [arena.obj((2, 8, 256, 8))])  # own: queued
-        a.delete(k)
-        release.set()
-        deadline = time.monotonic() + 10
-        while (bitmap := a.query_load_result(tid)) is None:
-            assert time.monotonic() < deadline
-            time.sleep(0.01)
-        assert not bitmap.test(0)
-        assert a.report_status()["misses"] == {"absent": 1}
-        assert peer_reads == []
-    finally:
-        if release is not None:
-            release.set()
-        a.close()
-        b.close()
-
-
 def _refresh_loops():
-    return [t for t in threading.enumerate() if t.name == "manifest-fs-refresh"]
+    return native_threads(lambda n: n == "manifest-fs-refresh")
 
 
 def test_a_failed_constructor_releases_what_it_opened(root, monkeypatch):
@@ -718,35 +708,6 @@ def test_a_failed_constructor_releases_what_it_opened(root, monkeypatch):
         assert time.monotonic() < deadline
         time.sleep(0.01)
     make_adapter(root).close()  # the pool lock was released
-
-
-def test_close_runs_every_step_even_if_one_raises(root, monkeypatch):
-    old = set(_refresh_loops())
-    adapter = make_adapter(root)
-    (loop,) = set(_refresh_loops()) - old
-    fds = [
-        adapter.get_store_event_fd(),
-        adapter.get_lookup_and_lock_event_fd(),
-        adapter.get_load_event_fd(),
-    ]
-    real = pool_mod.OwnerPool.close
-
-    def close_then_raise(self):
-        real(self)
-        raise OSError(5, "injected")
-
-    monkeypatch.setattr(pool_mod.OwnerPool, "close", close_then_raise)
-    with pytest.raises(OSError):
-        adapter.close()
-    monkeypatch.undo()
-    for fd in fds:  # the event fds were closed
-        with pytest.raises(OSError):
-            os.fstat(fd)
-    deadline = time.monotonic() + 10
-    while loop.is_alive():  # the peers were closed too
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
-    make_adapter(root).close()
 
 
 def test_a_key_stored_again_after_a_delete_is_listed_once(root):
@@ -810,16 +771,71 @@ def test_open_segments_defaults_to_16(root):
     assert cfg.open_segments == 16
 
 
-def test_open_segments_sets_the_pool_streams_apart_from_the_workers(root):
+class _ReadOnly:
+    """A memory object no load can write into: a read-only buffer."""
+
+    def __init__(self, obj) -> None:
+        self.metadata = obj.metadata
+        self.byte_array = bytes(obj.byte_array)
+
+
+class _NoBuffer:
+    """A memory object whose buffer cannot be had."""
+
+    def __init__(self, obj) -> None:
+        self.metadata = obj.metadata
+
+    @property
+    def byte_array(self):
+        raise RuntimeError("no buffer")
+
+
+def test_a_load_misses_only_the_objects_it_cannot_read_into(root):
+    """K37: in a task of several keys, an object that cannot be read into
+    is an ``error`` miss of its key only, and the others load; a task of
+    that object alone fails as a whole and counts no miss."""
     arena = Arena()
-    a = make_adapter(root, arena.desc(), pool_id="a", num_workers=2, open_segments=8)
+    a = make_adapter(root, arena.desc())
     try:
-        assert len(a._pool._open) == 8
-        assert a._workers._max_workers == 2
+        src = [arena.obj((2, 8, 256, 8), fill=float(i + 1)) for i in range(3)]
+        keys = [key(i) for i in range(3)]
+        assert store(a, keys, src)
+        for bad in (_ReadOnly, _NoBuffer):
+            dst = [arena.obj((2, 8, 256, 8)) for _ in range(3)]
+            assert load(a, keys, [dst[0], bad(dst[1]), dst[2]]) == [True, False, True]
+            assert torch.equal(dst[0].tensor, src[0].tensor)
+            assert torch.equal(dst[2].tensor, src[2].tensor)
+        assert a.report_status()["misses"] == {"error": 2}
+        for bad in (_ReadOnly, _NoBuffer):
+            assert load(a, [keys[1]], [bad(arena.obj((2, 8, 256, 8)))]) == [False]
+        assert a.report_status()["misses"] == {"error": 2}
+        assert load(a, keys[1:2], [dst[1]]) == [True]  # the key itself is fine
     finally:
         a.close()
-    b = make_adapter(root, arena.desc(), pool_id="b", num_workers=3, open_segments=5)
+
+
+class _ShutdownRaises:
+    """The engine, except that its close-time shutdown raises."""
+
+    def __init__(self, engine) -> None:
+        self._engine = engine
+
+    def shutdown_and_wait(self, wait_s):
+        raise RuntimeError("shutdown failed")
+
+    def __getattr__(self, name):
+        return getattr(self._engine, name)
+
+
+def test_close_releases_the_pool_even_if_the_engine_shutdown_raises(root):
+    """K76: each cleanup step runs even if the engine's shutdown raised, so
+    the pool is released and the same pool id opens again."""
+    a = make_adapter(root)
+    engine = a._engine
+    a._engine = _ShutdownRaises(engine)
     try:
-        assert len(b._pool._open) == 5
+        with pytest.raises(RuntimeError, match="shutdown failed"):
+            a.close()
+        make_adapter(root).close()
     finally:
-        b.close()
+        engine.shutdown_and_wait(0)
