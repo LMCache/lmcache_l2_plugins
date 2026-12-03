@@ -127,7 +127,7 @@ Conventions:
 |---|---|---|---|
 | K19 | Task ids come from one counter shared by store, lookup and load: consecutive ints from 0, allocated under the adapter lock. After close every `submit_*` raises `RuntimeError("manifest_fs adapter is closed")`. A submit that races a concurrent close can instead raise the executor's `RuntimeError("cannot schedule new futures after shutdown")` (its id is then consumed). | adapter.py:625-641 | A:test_close_raises_again_until_the_stuck_store_returns (submit after close); id sequence and the race untested |
 | K20 | `submit_store_task(keys, objects)` returns a task id; the task runs on the store executor. Per key: storage key `encode_storage_key(key)`, key hash BLAKE2b-128 of it (K92), payload `memoryview(obj.byte_array).cast("B")`, layout fingerprint of `obj.metadata` (K93). | adapter.py:400-408, 657-669 | A:test_mixed_chunk_sizes_roundtrip |
-| K21 | Store result `L2StoreResult(ok, nbytes)`. `ok` is true iff every key was already in the own index (skipped, counts as stored, 0 bytes) or was newly published. `nbytes` is the sum of the unpadded payload lengths of newly published objects; a failed result encodes -1 (`bytes_transferred()` 0) even when a prefix was published. Any exception in the task (key/object list lengths differ, K22 checks, a raising stored listener after the publish, a raising dropped listener during eviction) gives `L2StoreResult(False, 0)` and logs `manifest_fs store task %d failed` with traceback. | adapter.py:657-677; pool.py:466-543; LMCache internal_api.py:211-236 | A:test_mixed_chunk_sizes_roundtrip (re-store ok); A:test_oversized_object_fails_the_task; P:test_existing_keys_are_skipped; `nbytes` value untested |
+| K21 | Store result `L2StoreResult(ok, nbytes)`. `ok` is true iff every key was already in the own index (skipped, counts as stored, 0 bytes) or was newly published. `nbytes` is the sum of the unpadded payload lengths of newly published objects; a failed result encodes -1 (`bytes_transferred()` 0) even when a prefix was published. Any exception in the task (key/object list lengths differ, K22 checks) gives `L2StoreResult(False, 0)` and logs `manifest_fs store task %d failed` with traceback; a stored or dropped report that raises does not fail it (K56). | adapter.py:657-677; pool.py:466-543; LMCache internal_api.py:211-236 | A:test_mixed_chunk_sizes_roundtrip (re-store ok); A:test_oversized_object_fails_the_task; P:test_existing_keys_are_skipped; `nbytes` value untested |
 | K22 | Checks before anything is placed or written, any one failing the whole batch: a zero-length object, `ValueError("empty object")`; an object above `max_object_bytes` (K125), `ValueError("object of %d bytes exceeds max_object_bytes %d")`; a storage key above 3987 UTF-8 bytes, `ValueError("storage key longer than %d bytes")`. Neither sets `log_error`. | pool.py:489-499 | P:test_oversized_object_fails_the_whole_batch; P:test_overlong_key_fails_the_batch_without_fencing; P:test_an_empty_object_is_refused_before_anything_is_written; A:test_oversized_object_fails_the_task |
 | K23 | While `log_error` is set, a store first tries a new log (rate-limited, K109); if that fails, or the pool is closed, it returns `([], False)` before writing data or dropping a segment. A closed or superseded (K103) pool returns `([], False)` from placement. | pool.py:500-514 | P:test_a_store_fails_fast_while_no_log_can_be_started; P:test_a_store_that_outlives_close_writes_nothing |
 | K24 | Concurrent stores of one key: the first to place it publishes it; a concurrent store leaves it out and returns ok=False, so no store is acknowledged before its object is published (if the first store's write fails, neither acknowledges it). One PUT results. | pool.py:519-522; design §8 (L423-425) | P:test_concurrent_stores_of_one_key_publish_it_once; P:test_a_key_whose_first_store_fails_is_acknowledged_by_nobody |
@@ -162,12 +162,12 @@ Conventions:
 
 | K | Behaviour | Source | Checked by |
 |---|---|---|---|
-| K51 | Store, all on the task thread: drops that its own placement caused are reported deleted first (K28); after the publish, the new keys are reported stored (accounting, then listeners, then `L2_KEYS_STORED`) with alloc sizes; then, under the adapter lock in one step, the result is inserted and the store fd signalled, so a poller woken by the fd always finds the result. | adapter.py:670-677; pool.py:523-541 | P:test_a_drop_is_never_reported_before_its_stores (pool level); order against the fd untested |
-| K52 | A drop is never reported before the stores into its segment: `on_stored` runs while the batch still holds its segments, which cannot drop until `_release`. Deletes and self-heal are not ordered with a store of the same key between its publish and its report: a listener can count a deleted key as stored until the next listing (loads are unaffected). | pool.py:398-401, 536-543, 545-572; adapter.py:325-332; design §7 (L338-344) | P:test_a_drop_is_never_reported_before_its_stores |
-| K53 | Load: self-heal deletions are reported during the reads; then the accessed report (K40); then the result is inserted and the load fd signalled under the adapter lock. Every read of the task has returned before the result is visible. | adapter.py:697-758 | A:test_corrupt_own_object_is_a_miss_and_is_deleted; A:test_a_raising_access_listener_does_not_lose_the_load_result |
+| K51 | Store, all before the task completes (a report may run on the thread of another operation, K52): drops that its own placement caused are reported deleted first (K28); after the publish, the new keys are reported stored (accounting, then listeners, then `L2_KEYS_STORED`) with alloc sizes; then, under the adapter lock in one step, the result is inserted and the store fd signalled, so a poller woken by the fd always finds the result. | adapter.py:670-677; pool.py:523-541 | P:test_a_drop_is_never_reported_before_its_stores (pool level); order against the fd untested |
+| K52 | Index changes are reported in the order they happen. Each one is queued under the index lock as it is made (a store's keys when its commit indexes them, a delete's or a self-heal's and a drop's when their keys leave the index) and the queue is reported in that order: stores through `on_stored`, deletes and self-heals through `on_deleted`, drops through `on_dropped`. So a drop is never reported before the stores into its segment (a store reports before it releases its segments, which cannot drop until then), and a delete or self-heal of a key is never reported before the store it undoes: listeners end with the key gone and usage follows the index. One reporter at a time (a reentrant lock) reports everything queued so far, so an operation's own changes are reported before it returns, possibly on the thread of another operation. A callback must not store, nor wait on a thread that stores. At `9cd404b` deletes and self-heals were not ordered with a store of the same key between its publish and its report (difference 12). | pool.rs `report`, `commit`, `delete`, `discard`, `drop_segment`; adapter.py:384-392; design §7 (L342-346) | P:test_a_drop_is_never_reported_before_its_stores; P:test_a_delete_is_never_reported_before_the_store_it_undoes; A:test_a_delete_during_a_store_is_reported_after_it |
+| K53 | Load: a self-heal deletion is reported through `on_deleted` (K52) during the reads, before its `discard` returns; then the accessed report (K40); then the result is inserted and the load fd signalled under the adapter lock. Every read of the task has returned before the result is visible. The load listener reports accessed keys only: its `deleted` callback of `9cd404b` is gone (difference 12). | engine.rs `load_one`, `run_load`; pool.rs `discard`; adapter.py:159-168 | A:test_corrupt_own_object_is_a_miss_and_is_deleted; A:test_a_raising_access_listener_does_not_lose_the_load_result; P:test_a_delete_is_never_reported_before_the_store_it_undoes (self-heal after its store) |
 | K54 | Lookup: the nudge, then the result and the lookup fd signal, all before `submit_lookup_and_lock_task` returns. | adapter.py:430-432, 679-695 | A: `lookup()` helper |
 | K55 | `delete()`: index removal, DEL committed, deleted report, all before it returns. Drop: index removal, DROP committed, fd closed, unlink, deleted report. Keys leave the index (lookups miss) before their record is written. | adapter.py:501-508; pool.py:651-668, 1258-1283 | A:test_delete_notifies_each_deleted_key_once |
-| K56 | Listener errors: only the accessed report is guarded. A raising stored or dropped listener propagates out of `pool.store` after the objects were published and accounted, and the store task reports failure (K21). A raising deleted listener during self-heal fails the task (one key: `manifest_fs load task %d failed`, bit 0) or that key as `error` (several keys). Accounting is updated before listeners run in all cases. | adapter.py:670-673, 714-719, 726-754; pool.py:536-540, 1282-1283; base.py:423-424, 500-521 | untested |
+| K56 | Listener errors: a stored, deleted or dropped report that raises is logged (ERROR `manifest_fs: reporting <kind> keys failed`, kind `stored`, `deleted` or `dropped`) and fails no operation: the store, delete or load keeps its result, and later changes are still reported, in order (the reporter may be running for another thread's operation). The accessed report is guarded as before (K40). The announcement of `set_backend_identity` (K47) is not guarded: a listener that raises there propagates to its caller (read from pybind.rs `announce` and adapter.py:545-555 on 2026-12-03). Accounting is updated before listeners run in all cases. At `9cd404b` a raising stored or dropped listener failed the store task after its objects were published, and a raising deleted listener during self-heal failed the load task or that key (difference 12). | pool.rs `report`; pybind.rs `announce`; adapter.py:384-392, 545-555; base.py:423-424, 500-521 | P:test_a_failing_callback_fails_no_operation_and_loses_no_report (a raising stored callback, pool level); raising deleted and dropped callbacks, and the adapter level, untested |
 | K57 | After close, a task that completes still records its result but signals no fd; a task cancelled in the queue by close records no result at all. | adapter.py:595-597, 675-677, 694-695, 757-758 | untested |
 | K58 | Events carry the `backend` and `shared` of `set_backend_identity`; anything reported before it carries backend `""`. | base.py:137-140, 445-531 | A:test_recovered_usage_is_counted_once_with_identity (backend `"plugin"`, shared True) |
 
@@ -306,7 +306,7 @@ Behaviours above that no test in the five modules checks:
 10. A listener registered before `set_backend_identity` receiving recovered keys twice (K48).
 11. `submit_touch` (K49); event fd distinctness and one signal per task (K50).
 12. Order of stored notification against result and fd signal; drops from a store's own placement reported before its stores (K51).
-13. Raising stored, dropped or deleted listeners (K56).
+13. Raising deleted or dropped callbacks, and a raising listener at the adapter level (K56); only a raising stored callback is tested, at the pool level.
 14. Queued tasks cancelled at close leave no result; completions after close do not signal (K57); events before identity carry backend `""` (K58).
 15. `is_healthy` staying true for an owner superseded through a background switch (K59); `dropped_segments` counting an unpublished DROP (K65).
 16. Close step order (reverse of registration) and which exception propagates when several steps raise (K76); the overall close time bound (K81).
@@ -569,7 +569,9 @@ The shell keeps what touches LMCache types and Python objects; the engine
 does everything per object and per task without the GIL. Module and class
 names, config fields and their errors, `help()`, exception types, status
 keys, list order and cursors, miss-reason names and logger names are the
-Python adapter's (R3), with no addition. `PoolBusyError`,
+Python adapter's (R3). Three additions came with difference 14 (§6): the
+config field `max_task_age_s`, the status key `expired_stores` and the
+miss reason `expired`. `PoolBusyError`,
 `PoolCorruptError` and `MountRefusedError` moved from `format.py` to
 `errors.py` (re-exported by `adapter.py`), and `fmt_fingerprint` into
 `adapter.py`, unchanged; `native.read_pool(pool_dir)` replaces replaying a
@@ -584,13 +586,18 @@ argument.
 load_priority, guard)`, `PeerSet(root, own_pool_id, refresh_s, start,
 max_reads, busy_wait_s, nudge_s, gate)` and `LoadFirst` mirror the Python
 classes; `Engine(pool, peers, num_workers, io_threads, store_fd, lookup_fd,
-load_fd)` takes encoded keys, buffer-protocol objects and fingerprints:
+load_fd, max_task_age_s)` takes encoded keys, buffer-protocol objects and
+fingerprints. The pool reports index changes through the callbacks of
+`set_on_stored`, `set_on_deleted` and `set_on_dropped` (K52) and gives the
+live objects in place of the changes not reported yet through
+`announce(cb)`; `OwnerPool.store`, `OwnerPool.read` and `PeerSet.read`
+take an optional `deadline`, a `time.monotonic()` time (difference 14):
 
 | call | does |
 |---|---|
 | `submit_store(skeys, objs, fps)` / `submit_failed_store(why)` | queue a store task / complete one as failed (prep error in the shell) |
 | `lookup(skeys, n, failed)` | lookup task, completed before it returns |
-| `submit_load(skeys, objs, fps, listener)` / `submit_failed_load(n, why)` | queue a load task / complete one as failed |
+| `submit_load(skeys, objs, fps, listener)` / `submit_failed_load(n, why)` | queue a load task (`listener.accessed(indexes)` reports its own hits) / complete one as failed |
 | `pop_store()`, `query_lookup(tid)`, `query_load(tid)` | completions |
 | `misses()`, `begin_close()`, `shutdown_and_wait(s)`, `stuck()` | status and close |
 
@@ -722,16 +729,31 @@ user's decision (brief §8).
 | 5 | Engine threads do not appear in `threading.enumerate()`; tests use the live-thread registry (§4.7). | kept: not part of the contract |
 | 6 | The tests' "super write that landed but then failed" is injected as a failing `fdatasync` of the super. | test seam only |
 | 7 | If the close-time shutdown and wait raises (a panic turned into `RuntimeError`; the Python executors' shutdown does not raise), the cleanup steps (K76) still run and the error propagates, so the pool is released. | kept: an error path only the Rust engine has; `test_close_releases_the_pool_even_if_the_engine_shutdown_raises` |
+| 8 | A superseded owner read `super` only before naming a new log, so until its next log switch an eviction could commit a DROP and unlink a segment its successor had replayed; the successor's keys in it then missed (K28, K103). The owner now also reads `super` before a DROP commits: if a later epoch is there it is superseded, the DROP is not committed and the file stays. The window between the read and the write remains. | fixed (`251fc05`): P:test_a_zombie_finds_its_successor_before_a_drop |
+| 9 | Readers accepted what no writer produces: a PUT of zero length, with an unaligned offset or with an extent past 2^63, a stored key that does not hash to its key hash, a `super` naming a log of another epoch or nonce (or a path), and non-canonical `seg.`/`log.` file names (K82, K85, K87, K99, K116). These are now refused as malformed, so a damaged or foreign pool fails closed; a running owner that finds such a `super` copy before a DROP or a log switch fails that commit as an I/O error and publishes and removes nothing. What owners write is unchanged (format 2). The oracle changed with it (V21): `golden/fuzz.json` and the one non-canonical name in `golden/format2.tsv` were made again with the fixed `format.py` (`e07e629`, on `9cd404b`, not in this tree), and `fuzzgen.py` now also generates PUTs and supers an owner writes, so the accept paths are still fuzzed (`golden/inputs.py`). | fixed (`5e3b83d`): Rust `format::tests::names_and_entries_no_writer_produces_fail_closed`; P:test_a_malformed_super_fails_a_drop_closed; test_native_format (accepted PUTs and supers are reached) |
+| 10 | Stores, deletes and drops made before `set_backend_identity` were reported as they happened and counted again by its announcement of the live objects, so usage could exceed what the pool holds (K45, K47, K58). The adapter now reports nothing before the identity is set; the one announcement stands for that period. | fixed (`704c602`): A:test_changes_before_the_identity_are_counted_once |
+| 11 | A log read doubled its size without a bound while every block was valid: replaying a long log allocated up to twice its size, and a read beyond 0x7ffff000 bytes returns short, which ends a replay, so a restart replaying a log larger than 2 GiB lost the entries past it (K99, K105). Reads double up to `READ_MAX_BLOCKS` (2048 blocks, 8 MiB; a constant tests may set, K131). | fixed (`445d256`): test_native_pool_seams::test_read_blocks_bounds_each_read_and_reads_the_whole_log |
+| 12 | Notification order and listener errors (K21, K51 to K53, K56): index changes are queued under the index lock and reported in order, deletes and self-heals through `on_deleted` (new; the load listener's `deleted` callback is gone); the announcement of recovered objects takes its snapshot in place of the changes not reported yet (`OwnerPool.announce`), so a store or delete in flight when the identity is set is counted once; a report that raises is logged and fails no operation. | fixed (`f0ee688`): P:test_a_delete_is_never_reported_before_the_store_it_undoes; P:test_a_failing_callback_fails_no_operation_and_loses_no_report; A:test_a_delete_during_a_store_is_reported_after_it; A:test_a_store_in_flight_at_the_identity_is_counted_once; Rust `sync::rlock_tests` |
+| 13 | A store that found the pool full evicted unless a segment had dropped since its failed placement (K27). Room also comes back when another store's failed batch seals its segment or removes the empty segment it left; the store now places again then too, instead of dropping a published segment it did not need to. | fixed (`315761b`): test_native_pool_seams::test_room_a_failed_store_gives_back_is_used_before_evicting |
+| 14 | L1 buffer lifetime (K79): LMCache holds a task's L1 buffers for a TTL (read 300 s for stores, write 600 s for loads) and may reuse them afterwards without telling the adapter; a store that ran later published whatever the buffers then held under its keys, with checks that match, and a load wrote into another object's buffer. A task's age now counts from submit against `max_task_age_s` (a new config field, default 240; K5, K9). A store past it publishes nothing and seals the segments it placed into; one that starts past it places, drops and writes nothing; both count in `expired_stores` (a new status key after `sealed`; K73). Each read into L1, own or from a peer, checks the age right before it is issued and misses with the new reason `expired` (K37); a peer read that expired tries no further peer. `sync::monotonic()` is `CLOCK_MONOTONIC` itself, so a deadline taken with Python's `time.monotonic()` compares with it. Numeric config fields refuse NaN and infinity (K4, K5). Not covered: one read into L1 blocked longer than the margin, and buffers LMCache frees before the TTL (shared-l2.md §10). | fixed (`86daf3c`): A:test_a_store_that_outlives_its_buffers_publishes_nothing; A:test_a_load_past_its_task_age_leaves_l1_untouched; test_native_pool_seams::test_a_store_past_its_deadline_drops_and_writes_nothing, ::test_a_store_expiring_after_placement_leaves_no_capacity_held, ::test_a_read_past_its_deadline_leaves_dst_untouched |
+
+Differences 8 to 14 are defects of the `9cd404b` engine that the port had
+carried over: seven fixes by Daegyu Han (PR 14 review), taken by
+cherry-pick on the user's word, 2026-12-03. Where a K row of §2 says
+otherwise, the difference holds; K21, K51 to K53 and K56 are rewritten to
+it. The same fixes for the Python engine are at `e07e629` on `9cd404b`,
+outside this tree.
 
 ### Open questions (brief §8)
 
 Python behaviours that look like bugs, or that conflict with the brief.
 Until the user decides, the Rust engine keeps the Python behaviour.
 
-1. A stored listener that raises after a store was published makes the
-   task report failure (K56): LMCache's `_notify_keys_stored` calls
-   listeners unguarded, inside `pool.store`. The brief says "a raising
-   listener loses no result".
+1. Decided, difference 12: a stored listener that raised after a store was
+   published made the task report failure, as LMCache's
+   `_notify_keys_stored` calls listeners unguarded, inside `pool.store`.
+   Such a report is now logged and loses no result (K56), as the brief
+   asks ("a raising listener loses no result").
 2. An owner superseded during a background rotation keeps `log_error`
    None, so `is_healthy` stays true while every store fails (K59).
 3. A listener registered before `set_backend_identity` gets the recovered
@@ -750,6 +772,11 @@ Functional, on one host (8x RTX PRO 6000, `nvme3n1` xfs at
 `/mnt/nvme3p2/l2bench`), with the wheels built from the swap branch. No
 performance comparison yet; device ceilings (fio, `O_DIRECT`) are in
 `results/phase1/fio`.
+
+Every run below is of `8372d36`, before differences 8 to 14 (§6). None was
+repeated on this host with them. For that tree Daegyu Han reports the
+build and `pytest tests/manifest_fs` passing on aarch64 (319 passed; PR 14
+review).
 
 | Run | Result |
 |---|---|
