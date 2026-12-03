@@ -1638,7 +1638,25 @@ impl OwnerPool {
             && (self.log_error().is_none() || self.try_rotate(g)?);
         if ok {
             let recs: Vec<&Vec<u8>> = group.iter().flat_map(|b| b.recs.iter()).collect();
-            match self.append(g, &recs) {
+            let r = if recs.iter().any(|r| r[0] == format::REC_DROP) {
+                // The file is unlinked once its DROP commits: a later start
+                // of the pool may index it, and only super tells.
+                match read_super(g.super_fd) {
+                    Ok(Some(cur)) if cur.epoch > g.sb.epoch => {
+                        self.superseded.store(cur.epoch, Ordering::SeqCst);
+                        Err(OsError::new(
+                            libc::ESTALE,
+                            format!("superseded by epoch {}", cur.epoch),
+                        )
+                        .into())
+                    }
+                    Ok(_) => Ok(()),
+                    Err(e) => Err(e),
+                }
+            } else {
+                Ok(())
+            };
+            match r.and_then(|()| self.append(g, &recs)) {
                 Ok(()) => {}
                 Err(PoolError::Os(err)) => {
                     log::exception(

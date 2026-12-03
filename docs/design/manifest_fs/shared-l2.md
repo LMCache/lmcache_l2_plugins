@@ -392,13 +392,14 @@ behind store tasks. `load_priority: false` turns the limit off.
   space, never wrong bytes (§5).
 - **Zombie owner** (stopped, then resumed after another start took over): it
   appends to its own segments and old log, which readers no longer follow;
-  its new objects are lost, not mixed. Until it sees the later epoch it may
-  also drop segments the successor replayed (their keys then miss). Before
-  it writes `super` it reads it, and if a later epoch is there it stops
-  storing and dropping for good. That narrows but
-  does not close the window: a successor that starts between the read and
-  the write can have its `super` copy overwritten; readers and the next
-  start then follow the zombie's log, which costs misses, never wrong bytes.
+  its new objects are lost, not mixed. Before it writes `super`, and before
+  it commits a `DROP` (whose segment file it then unlinks), it reads `super`;
+  if a later epoch is there it stops storing and dropping for good, and the
+  segment stays for the successor that may index it. That narrows but does
+  not close the window: a successor that starts between the read and the
+  write can have its `super` copy overwritten or a replayed segment dropped;
+  readers and the next start then follow the zombie's log, or the dropped
+  keys miss, which costs misses, never wrong bytes.
 - **Hung peer pool:** only the reads of that pool fail (§6). A hang of the
   own pool's files blocks its stores. Adapter `close()` waits `CLOSE_WAIT_S`
   for stuck tasks, then raises; a store still writing keeps its segment's fd
