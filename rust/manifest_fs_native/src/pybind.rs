@@ -369,8 +369,34 @@ impl PyOwnerPool {
     }
 
     #[pyo3(signature = (cb))]
+    fn set_on_deleted(&self, cb: Option<Py<PyAny>>) {
+        self.pool.set_on_deleted(cb.map(keys_callback));
+    }
+
+    #[pyo3(signature = (cb))]
     fn set_on_dropped(&self, cb: Option<Py<PyAny>>) {
         self.pool.set_on_dropped(cb.map(keys_callback));
+    }
+
+    /// Call `cb(live)` (`live()`'s list) in place of the changes not
+    /// reported yet; returns what `cb` returns.
+    fn announce(&self, py: Python<'_>, cb: Py<PyAny>) -> PyResult<PyObject> {
+        let pool = &self.pool;
+        guarded(|| {
+            // Without the GIL while waiting: a reporter holds that lock
+            // across its callbacks, which take the GIL.
+            py.allow_threads(|| {
+                pool.announce(|live| {
+                    Python::with_gil(|py| {
+                        let out = PyList::empty(py);
+                        for (k, s, e) in live {
+                            out.append((PyBytes::new(py, &k), &*s, entry_to_py(py, &e)?))?;
+                        }
+                        cb.bind(py).call1((out,)).map(|r| r.unbind())
+                    })
+                })
+            })
+        })
     }
 
     /// `store(items)`: `items` are `(key_hash, storage_key, payload, fmt_fp)`.
@@ -735,8 +761,7 @@ impl PyPeerSet {
 // Engine
 // ----------------------------------------------------------------------
 
-/// A load task's listener: the shell's `accessed(indexes)` and
-/// `deleted(index, alloc)`.
+/// A load task's listener: the shell's `accessed(indexes)`.
 struct PyLoadListener {
     obj: Py<PyAny>,
 }
@@ -746,16 +771,6 @@ impl LoadListener for PyLoadListener {
         Python::with_gil(|py| {
             let l = PyList::new(py, idx)?;
             self.obj.bind(py).call_method1("accessed", (l,)).map(|_| ())
-        })
-        .map_err(to_cb)
-    }
-
-    fn deleted(&self, i: usize, alloc: u64) -> Result<(), CallbackError> {
-        Python::with_gil(|py| {
-            self.obj
-                .bind(py)
-                .call_method1("deleted", (i, alloc))
-                .map(|_| ())
         })
         .map_err(to_cb)
     }
@@ -920,7 +935,7 @@ impl PyEngine {
         })
     }
 
-    /// `submit_load_task`; `listener` has `accessed(idx)` and `deleted(i, alloc)`.
+    /// `submit_load_task`; `listener` has `accessed(idx)`.
     fn submit_load(
         &self,
         skeys: &Bound<'_, PyAny>,

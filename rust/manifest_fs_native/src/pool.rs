@@ -5,15 +5,17 @@
 //! the same syscalls; comments name the Python method each part mirrors.
 //!
 //! Lock order, as in Python: `log` (`_log_lock`) before `inner` (`_lock`);
-//! `evict` before both; `pending`, `bg` and `log_error` are leaves. `inner`
-//! is never held across a syscall, a callback or a log record, so binding
-//! code may take it while holding the GIL.
+//! `evict` before both; `report` (`_report_lock`) after `evict` and before
+//! `inner`, never taken under `log`, held across the index-change callbacks
+//! (so those never store; see `report`); `pending`, `bg` and `log_error`
+//! are leaves. `inner` is never held across a syscall, a callback or a log
+//! record, so binding code may take it while holding the GIL.
 //!
 //! Errors keep Python's classes apart (`PoolError`): only `Os` is an
 //! `OSError`, which the rotation and append paths catch; the others
 //! propagate as Python's exceptions do.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::io::{IoSlice, IoSliceMut};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
@@ -22,7 +24,7 @@ use std::time::Duration;
 use crate::format::{self, Entry, FormatError, KeyHash, Record, SegId, Super, BLOCK};
 use crate::iopool::{panic_text, run_all, IoPool};
 use crate::log;
-use crate::sync::{monotonic, secs, Event, TimedMutex};
+use crate::sync::{monotonic, secs, Event, RLock, TimedMutex};
 use crate::sys::{self, AlignedBuf, Fd, OsError, R};
 use crate::testing::{self, HookFailed};
 use crate::CallbackError;
@@ -88,6 +90,9 @@ impl std::fmt::Display for PoolError {
         }
     }
 }
+
+/// `(kind, storage keys, sizes)` of one index change not reported yet.
+type IndexEvent = (&'static str, Vec<Arc<str>>, Vec<u64>);
 
 /// `(storage keys, sizes)` of published or dropped objects.
 pub type KeysCallback = Arc<dyn Fn(&[Arc<str>], &[u64]) -> Result<(), CallbackError> + Send + Sync>;
@@ -588,6 +593,9 @@ struct Inner {
     seg_n: u32,
     dropped_segments: u64,
     sealed: u64,
+    /// Index changes not reported yet, `(kind, storage keys, sizes)`, queued
+    /// as they happen; `report` drains them in that order.
+    events: VecDeque<IndexEvent>,
 }
 
 impl Inner {
@@ -644,6 +652,26 @@ impl Inner {
         let old = self.seg_size.remove(seg)?;
         self.used_bytes -= old;
         Some(old)
+    }
+
+    /// `_live_locked`: every indexed object, oldest segment first.
+    fn live(&self) -> Vec<(KeyHash, Arc<str>, Entry)> {
+        let mut out = Vec::with_capacity(self.index.len());
+        for (seg, keys) in self.segs_in_order() {
+            // A segment lists a key once per PUT: stored, deleted, stored again.
+            let mut seen: HashSet<&KeyHash> = HashSet::with_capacity(keys.len());
+            for k in keys {
+                if !seen.insert(k) {
+                    continue;
+                }
+                if let Some(s) = self.index.get(k) {
+                    if s.e.seg == *seg {
+                        out.push((*k, s.skey.clone(), s.e));
+                    }
+                }
+            }
+        }
+        out
     }
 }
 
@@ -771,7 +799,10 @@ pub struct OwnerPool {
     pub gate: Arc<LoadFirst>,
     writers: IoPool,
     on_stored: Mutex<Option<KeysCallback>>,
+    on_deleted: Mutex<Option<KeysCallback>>,
     on_dropped: Mutex<Option<KeysCallback>>,
+    /// One reporter of `events` at a time (`_report_lock`).
+    report: RLock,
     me: Weak<OwnerPool>,
 }
 
@@ -834,6 +865,7 @@ impl OwnerPool {
                 seg_n: 0,
                 dropped_segments: 0,
                 sealed: 0,
+                events: VecDeque::new(),
             }),
             log: TimedMutex::new(LogState {
                 sb: Super::new(0, 0, 0, String::new()),
@@ -855,7 +887,9 @@ impl OwnerPool {
             gate: Arc::new(LoadFirst::new(n, few)),
             writers: IoPool::new("lmcache-manifest-fs-write", n),
             on_stored: Mutex::new(None),
+            on_deleted: Mutex::new(None),
             on_dropped: Mutex::new(None),
+            report: RLock::new(),
             me: me.clone(),
         });
         let r = {
@@ -937,6 +971,10 @@ impl OwnerPool {
 
     pub fn set_on_stored(&self, cb: Option<KeysCallback>) {
         *self.on_stored.lock().unwrap() = cb;
+    }
+
+    pub fn set_on_deleted(&self, cb: Option<KeysCallback>) {
+        *self.on_deleted.lock().unwrap() = cb;
     }
 
     pub fn set_on_dropped(&self, cb: Option<KeysCallback>) {
@@ -1050,15 +1088,8 @@ impl OwnerPool {
             }
         }
         let (stored, published) = self.write_and_publish(placed)?;
-        if !stored.is_empty() {
-            let cb = self.on_stored.lock().unwrap().clone();
-            if let Some(cb) = cb {
-                let by_i: HashMap<usize, &Arc<str>> = placed.iter().map(|p| (p.0, &p.2)).collect();
-                let skeys: Vec<Arc<str>> = stored.iter().map(|(i, _)| by_i[i].clone()).collect();
-                let sizes: Vec<u64> = stored.iter().map(|(_, e)| e.alloc()).collect();
-                cb(&skeys, &sizes).map_err(PoolError::Callback)?;
-            }
-        }
+        // Before release: a segment drops only after its stores are reported.
+        self.report();
         Ok((stored, ok && published))
     }
 
@@ -1219,9 +1250,14 @@ impl OwnerPool {
                 Some(s) if s.e == *e => {}
                 _ => return Ok(None),
             }
-            inner.index.remove(khash).unwrap().skey
+            let skey = inner.index.remove(khash).unwrap().skey;
+            inner
+                .events
+                .push_back(("deleted", vec![skey.clone()], vec![e.alloc()]));
+            skey
         };
         self.commit(&Batch::new(vec![format::encode_del(khash, e)], Vec::new()))?;
+        self.report();
         Ok(Some(skey))
     }
 
@@ -1236,6 +1272,11 @@ impl OwnerPool {
                     gone.push((*k, s.e, s.skey));
                 }
             }
+            if !gone.is_empty() {
+                let skeys = gone.iter().map(|(_, _, s)| s.clone()).collect();
+                let sizes = gone.iter().map(|(_, e, _)| e.alloc()).collect();
+                inner.events.push_back(("deleted", skeys, sizes));
+            }
         }
         if !gone.is_empty() {
             let recs = gone
@@ -1243,29 +1284,27 @@ impl OwnerPool {
                 .map(|(k, e, _)| format::encode_del(k, e))
                 .collect();
             self.commit(&Batch::new(recs, Vec::new()))?;
+            self.report();
         }
         Ok(gone)
     }
 
     /// Every indexed object, oldest segment first.
     pub fn live(&self) -> Vec<(KeyHash, Arc<str>, Entry)> {
-        let inner = self.inner.lock().unwrap();
-        let mut out = Vec::with_capacity(inner.index.len());
-        for (seg, keys) in inner.segs_in_order() {
-            // A segment lists a key once per PUT: stored, deleted, stored again.
-            let mut seen: HashSet<&KeyHash> = HashSet::with_capacity(keys.len());
-            for k in keys {
-                if !seen.insert(k) {
-                    continue;
-                }
-                if let Some(s) = inner.index.get(k) {
-                    if s.e.seg == *seg {
-                        out.push((*k, s.skey.clone(), s.e));
-                    }
-                }
-            }
-        }
-        out
+        self.inner.lock().unwrap().live()
+    }
+
+    /// Call `cb` with `live()` in place of the changes not reported yet.
+    /// Under the reporter's lock, so the changes queued so far are those the
+    /// snapshot holds, and every later one is reported after `cb`.
+    pub fn announce<T>(&self, cb: impl FnOnce(Vec<(KeyHash, Arc<str>, Entry)>) -> T) -> T {
+        let _r = self.report.lock();
+        let live = {
+            let mut inner = self.inner.lock().unwrap();
+            inner.events.clear();
+            inner.live()
+        };
+        cb(live)
     }
 
     pub fn status(&self) -> PoolStatus {
@@ -1679,6 +1718,11 @@ impl OwnerPool {
                 for (k, s, e) in &b.puts {
                     inner.index_set(*k, *e, s.clone());
                     inner.segs_setdefault(e.seg).push(*k);
+                }
+                if !b.puts.is_empty() {
+                    let skeys = b.puts.iter().map(|(_, s, _)| s.clone()).collect();
+                    let sizes = b.puts.iter().map(|(_, _, e)| e.alloc()).collect();
+                    inner.events.push_back(("stored", skeys, sizes));
                 }
             }
         }
@@ -2149,9 +2193,9 @@ impl OwnerPool {
 
     /// `_drop`: forget the segment's objects, publish the drop, then unlink.
     fn drop_segment(&self, victim: SegId) -> PR<()> {
-        let mut gone: Vec<(Arc<str>, u64)> = Vec::new();
         let fd = {
             let mut inner = self.inner.lock().unwrap();
+            let mut gone: Vec<(Arc<str>, u64)> = Vec::new();
             if let Some(keys) = inner.segs_pop(&victim) {
                 for k in keys {
                     if inner.index.get(&k).is_some_and(|s| s.e.seg == victim) {
@@ -2162,6 +2206,10 @@ impl OwnerPool {
             }
             inner.size_pop(&victim);
             inner.dropped_segments += 1;
+            if !gone.is_empty() {
+                let (skeys, sizes) = gone.into_iter().unzip();
+                inner.events.push_back(("dropped", skeys, sizes));
+            }
             inner.seg_fds.remove(&victim)
         };
         // Test seam (`format.encode_drop` in the Python engine's tests).
@@ -2184,14 +2232,43 @@ impl OwnerPool {
         if batch.ok() && self.superseded() == 0 {
             unlink_quiet(&sys::join(&self.dir, &format::seg_name(victim)));
         }
-        if !gone.is_empty() {
-            let cb = self.on_dropped.lock().unwrap().clone();
+        self.report();
+        Ok(())
+    }
+
+    /// `_report`: report queued index changes, in order, before returning.
+    /// One reporter at a time: whoever holds `report` drains every change
+    /// queued so far, so a caller's own changes are reported when this
+    /// returns. Reentrant, for a callback that changes the index. A callback
+    /// that fails is logged: the caller may be another operation's.
+    ///
+    /// A callback must not store, nor wait on a thread that stores: a drop
+    /// reports while its store holds the evict lock, which such a store
+    /// would wait for while this thread holds `report` (the same constraint
+    /// as the Python engine's).
+    fn report(&self) {
+        let _r = self.report.lock();
+        loop {
+            let next = self.inner.lock().unwrap().events.pop_front();
+            let Some((kind, skeys, sizes)) = next else {
+                return;
+            };
+            let cb = match kind {
+                "stored" => &self.on_stored,
+                "deleted" => &self.on_deleted,
+                _ => &self.on_dropped,
+            };
+            let cb = cb.lock().unwrap().clone();
             if let Some(cb) = cb {
-                let (skeys, sizes): (Vec<Arc<str>>, Vec<u64>) = gone.into_iter().unzip();
-                cb(&skeys, &sizes).map_err(PoolError::Callback)?;
+                if let Err(e) = cb(&skeys, &sizes) {
+                    log::exception(
+                        log::POOL,
+                        &format!("manifest_fs: reporting {kind} keys failed"),
+                        &e,
+                    );
+                }
             }
         }
-        Ok(())
     }
 
     /// The log the current super copy names (tests, status).

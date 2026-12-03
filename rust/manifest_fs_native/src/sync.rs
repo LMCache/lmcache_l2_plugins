@@ -172,6 +172,46 @@ impl Event {
     }
 }
 
+/// `threading.RLock` without data: its holder may take it again.
+#[derive(Default)]
+pub struct RLock {
+    /// The holding thread and how many times it holds the lock.
+    owner: Mutex<(Option<std::thread::ThreadId>, usize)>,
+    cv: Condvar,
+}
+
+/// Not `Send`: the thread that took the lock releases it.
+pub struct RLockGuard<'a>(&'a RLock, std::marker::PhantomData<*const ()>);
+
+impl RLock {
+    pub fn new() -> Self {
+        RLock::default()
+    }
+
+    pub fn lock(&self) -> RLockGuard<'_> {
+        let me = std::thread::current().id();
+        let mut s = self.owner.lock().unwrap_or_else(|e| e.into_inner());
+        while s.0.is_some_and(|t| t != me) {
+            s = self.cv.wait(s).unwrap_or_else(|e| e.into_inner());
+        }
+        s.0 = Some(me);
+        s.1 += 1;
+        RLockGuard(self, std::marker::PhantomData)
+    }
+}
+
+impl Drop for RLockGuard<'_> {
+    fn drop(&mut self) {
+        let mut s = self.0.owner.lock().unwrap_or_else(|e| e.into_inner());
+        s.1 -= 1;
+        if s.1 == 0 {
+            s.0 = None;
+            drop(s);
+            self.0.cv.notify_one();
+        }
+    }
+}
+
 /// `time.monotonic()` in seconds.
 pub fn monotonic() -> f64 {
     use std::sync::OnceLock;
@@ -225,5 +265,32 @@ mod event_tests {
         assert!(ev.wait_for(Duration::from_secs(5)));
         ev.clear();
         assert!(!ev.is_set());
+    }
+}
+
+#[cfg(test)]
+mod rlock_tests {
+    use super::RLock;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    /// Its holder takes it again; another thread waits until every hold of
+    /// the holder ended.
+    #[test]
+    fn rlock_is_reentrant_and_excludes_other_threads() {
+        let l = Arc::new(RLock::new());
+        let outer = l.lock();
+        let inner = l.lock();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let l2 = l.clone();
+        let t = std::thread::spawn(move || {
+            let _g = l2.lock();
+            tx.send(()).unwrap();
+        });
+        drop(inner);
+        assert!(rx.recv_timeout(Duration::from_millis(100)).is_err());
+        drop(outer);
+        assert!(rx.recv_timeout(Duration::from_secs(5)).is_ok());
+        t.join().unwrap();
     }
 }

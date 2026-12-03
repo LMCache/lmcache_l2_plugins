@@ -183,7 +183,11 @@ class OwnerPool:
         self.max_object_bytes = self._n.max_object_bytes
         self.sync_log = sync_log
         self.gate = self._n.gate
+        # Called with (storage keys, sizes) of keys indexed (on_stored), and
+        # of keys unindexed by a delete or a self-heal (on_deleted) or by a
+        # segment drop (on_dropped), in the order the index changed.
         self._on_stored: Optional[Callable[[list, list], None]] = None
+        self._on_deleted: Optional[Callable[[list, list], None]] = None
         self._on_dropped: Optional[Callable[[list, list], None]] = None
 
     @property
@@ -202,6 +206,15 @@ class OwnerPool:
     def on_stored(self, cb: Optional[Callable[[list, list], None]]) -> None:
         self._on_stored = cb
         self._n.set_on_stored(cb)
+
+    @property
+    def on_deleted(self) -> Optional[Callable[[list, list], None]]:
+        return self._on_deleted
+
+    @on_deleted.setter
+    def on_deleted(self, cb: Optional[Callable[[list, list], None]]) -> None:
+        self._on_deleted = cb
+        self._n.set_on_deleted(cb)
 
     @property
     def on_dropped(self) -> Optional[Callable[[list, list], None]]:
@@ -231,6 +244,14 @@ class OwnerPool:
 
     def live(self) -> list[tuple[bytes, str, Entry]]:
         return [(k, s, to_entry(t)) for k, s, t in self._n.live()]
+
+    def announce(self, cb: Callable[[list[tuple[bytes, str, Entry]]], None]) -> None:
+        """Call ``cb`` with ``live()`` in place of the changes not reported yet.
+
+        Under the reporter's lock, so the changes queued so far are those the
+        snapshot holds, and every later one is reported after ``cb``.
+        """
+        self._n.announce(lambda live: cb([(k, s, to_entry(t)) for k, s, t in live]))
 
     def status(self) -> dict:
         return self._n.status()

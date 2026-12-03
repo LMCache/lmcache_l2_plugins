@@ -78,8 +78,6 @@ pub struct TaskItem {
 pub trait LoadListener: Send + Sync {
     /// Own keys that loaded (indexes into the task's keys).
     fn accessed(&self, idx: &[usize]) -> Result<(), CallbackError>;
-    /// The own key `i` failed validation and was deleted (self-heal).
-    fn deleted(&self, i: usize, alloc: u64) -> Result<(), CallbackError>;
 }
 
 /// The three event fds the shell's notifiers own (`-1`: none).
@@ -452,9 +450,7 @@ impl Engine {
         &self,
         item: &TaskItem,
         khash: &KeyHash,
-        i: usize,
         own_only: bool,
-        listener: &dyn LoadListener,
     ) -> Result<(Option<&'static str>, bool), String> {
         if let Some(why) = &item.bad {
             return Err(why.to_string());
@@ -465,15 +461,9 @@ impl Engine {
         if let Some(e) = self.pool.lookup(khash) {
             let reason = self.pool.read(khash, &e, dst, item.fp);
             if matches!(reason, Some("short") | Some("crc")) {
-                // Self-heal: the stored bytes are not this object.
-                if self
-                    .pool
-                    .discard(khash, &e)
-                    .map_err(|x| x.to_string())?
-                    .is_some()
-                {
-                    listener.deleted(i, e.alloc()).map_err(|x| x.to_string())?;
-                }
+                // Self-heal: the stored bytes are not this object. Reported
+                // through on_deleted.
+                self.pool.discard(khash, &e).map_err(|x| x.to_string())?;
             }
             return Ok((reason, true));
         }
@@ -508,7 +498,7 @@ impl Engine {
                 };
                 let idx: Vec<usize> = (0..n).collect();
                 run_all(io, idx, &|i: usize| {
-                    self.load_one(&items[i], &khashes[i], i, own_only, listener)
+                    self.load_one(&items[i], &khashes[i], own_only)
                 })
                 .into_iter()
                 .map(|r| match r {
@@ -532,7 +522,7 @@ impl Engine {
             } else {
                 let mut out = Vec::with_capacity(n);
                 for i in 0..n {
-                    out.push(self.load_one(&items[i], &khashes[i], i, own_only, listener)?);
+                    out.push(self.load_one(&items[i], &khashes[i], own_only)?);
                 }
                 out
             };

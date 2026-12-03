@@ -344,6 +344,37 @@ def test_delete_notifies_each_deleted_key_once(root):
         adapter.close()
 
 
+def test_a_delete_during_a_store_is_reported_after_it(root, monkeypatch):
+    """A delete between a store's publish and its report is reported after
+    that store: listeners and usage end with the key gone."""
+    arena = Arena()
+    adapter = make_adapter(root, arena.desc())
+    rec = Recorder()
+    adapter.set_backend_identity("plugin")
+    adapter.register_listener(rec)
+    published, deleted = threading.Event(), threading.Event()
+    main = threading.current_thread()
+
+    def hook(point):
+        if point == "store.after_put" and threading.current_thread() is not main:
+            published.set()
+            assert deleted.wait(10)
+
+    monkeypatch.setattr(pool_mod, "fault_hook", hook)
+    try:
+        tid = adapter.submit_store_task([key(1)], [arena.obj((4, 1024))])
+        assert published.wait(10)
+        adapter.delete([key(1)])
+        deleted.set()
+        wait_fd(adapter.get_store_event_fd())
+        assert adapter.pop_completed_store_tasks()[tid].is_successful()
+        assert [k for k, _ in rec.stored] == [key(1)] and rec.deleted == [key(1)]
+        assert adapter.get_usage().total_bytes_used == 0
+    finally:
+        deleted.set()
+        adapter.close()
+
+
 def test_dropped_segments_are_reported_and_usage_follows_the_pool(root):
     """The pool drops whole segments by itself; the adapter reports each
     dropped key, so LMCache's usage always equals the listed objects."""
@@ -470,6 +501,34 @@ def test_changes_before_the_identity_are_counted_once(root):
         )
         assert adapter.get_usage().total_bytes_used == sum(s for _, s in rec.stored)
     finally:
+        adapter.close()
+
+
+def test_a_store_in_flight_at_the_identity_is_counted_once(root, monkeypatch):
+    """A store published before set_backend_identity and reported after it
+    is counted once: in the announcement, not again by its own report."""
+    arena = Arena()
+    adapter = make_adapter(root, arena.desc())
+    published, identified = threading.Event(), threading.Event()
+    main = threading.current_thread()
+
+    def hook(point):
+        if point == "store.after_put" and threading.current_thread() is not main:
+            published.set()
+            assert identified.wait(10)
+
+    monkeypatch.setattr(pool_mod, "fault_hook", hook)
+    try:
+        tid = adapter.submit_store_task([key(1)], [arena.obj((4, 1024))])
+        assert published.wait(10)
+        adapter.set_backend_identity("plugin")
+        identified.set()
+        wait_fd(adapter.get_store_event_fd())
+        assert adapter.pop_completed_store_tasks()[tid].is_successful()
+        live = sum(e.alloc for _, _, e in adapter._pool.live())
+        assert live > 0 and adapter.get_usage().total_bytes_used == live
+    finally:
+        identified.set()
         adapter.close()
 
 

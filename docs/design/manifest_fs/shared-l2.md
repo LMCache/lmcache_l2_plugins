@@ -339,13 +339,11 @@ behind store tasks. `load_priority: false` turns the limit off.
   segment can drop (all are in use by stores), the objects that do not fit
   fail the task; LMCache retries them later. A batch of keys that are all
   stored already drops nothing.
-- A store reports its keys to LMCache before its segments can drop, and a
-  drop reports its keys after DROP, so LMCache never sees a drop before the
-  store of the same object. Deletes and self-heal are not ordered with a
-  store of the same key that is between publish and its report: in that race
-  a listener can count a deleted key as stored (or miss a re-stored one)
-  until the next listing; loads are not affected, as they use the pool's
-  index.
+- Index changes are reported to LMCache in the order they happen: each
+  store, delete, self-heal and drop queues its keys as it changes the index,
+  and the queue is reported in order before the call returns (a store before
+  its segments can drop). So LMCache never sees a key deleted or dropped
+  before its store, and usage follows the index.
 - This is FIFO at segment granularity, and hits do not keep an object. In a
   trace simulation of 4 servers with random routing (simulation script and
   results in the PR; Mooncake toolagent and conversation, Bailian traceA and

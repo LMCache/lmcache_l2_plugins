@@ -156,7 +156,7 @@ def _notify_fd(notifier: Any) -> int:
 
 
 class _LoadListener:
-    """What a load task reports back: accessed own keys, self-healed drops."""
+    """What a load task reports back: accessed own keys."""
 
     __slots__ = ("adapter", "keys")
 
@@ -165,9 +165,6 @@ class _LoadListener:
 
     def accessed(self, idx: list) -> None:
         self.adapter._notify_keys_accessed([self.keys[i] for i in idx])
-
-    def deleted(self, i: int, alloc: int) -> None:
-        self.adapter._notify_keys_deleted([self.keys[i]], [alloc])
 
 
 def _hash(key: ObjectKey) -> bytes:
@@ -371,13 +368,13 @@ class ManifestFsL2Adapter(L2AdapterInterface):
         # The pool evicts by itself (whole segments), so LMCache's eviction
         # controller is given no capacity to drive; it learns of drops here.
         super().__init__(max_capacity_bytes=0)
-        # Both come from the pool in index order: a segment drops only after
-        # the stores into it were reported.
+        # All come from the pool in index order: a key's deletion is never
+        # reported before its store.
         self._pool.on_stored = lambda skeys, sizes: self._notify_keys_stored(
             [decode_storage_key(s) for s in skeys], sizes
         )
-        self._pool.on_dropped = lambda skeys, sizes: self._notify_keys_deleted(
-            [decode_storage_key(s) for s in skeys], sizes
+        self._pool.on_deleted = self._pool.on_dropped = lambda skeys, sizes: (
+            self._notify_keys_deleted([decode_storage_key(s) for s in skeys], sizes)
         )
         self._announced = False  # recovered objects, once the identity is set
         self._tags = MemoryTags(MemorySegment.STORAGE, MemoryResidency.LOCAL)
@@ -530,10 +527,18 @@ class ManifestFsL2Adapter(L2AdapterInterface):
         self._tags = MemoryTags(MemorySegment.STORAGE, residency)
         if self._announced:  # LMCache sets the identity once; guard a repeat
             return
-        self._announced = True
-        keys, sizes = self._live_keys()
-        if keys:
-            self._notify_keys_stored(keys, sizes)
+
+        def announce(live: list) -> None:
+            # In place of the changes not reported yet: a store or delete in
+            # flight is counted once, in the snapshot or after it.
+            self._announced = True
+            if live:
+                self._notify_keys_stored(
+                    [decode_storage_key(s) for _, s, _ in live],
+                    [e.alloc for _, _, e in live],
+                )
+
+        self._pool.announce(announce)
 
     def register_listener(self, listener: L2AdapterListener) -> None:
         """Register ``listener`` and replay the live objects to it, oldest first."""
@@ -562,12 +567,8 @@ class ManifestFsL2Adapter(L2AdapterInterface):
 
     def delete(self, keys: list[ObjectKey]) -> None:
         """Delete own objects (space returns when their segment drops)."""
-        by_hash = {_hash(k): k for k in keys}
-        gone = self._pool.delete(list(by_hash))
-        if gone:
-            self._notify_keys_deleted(
-                [by_hash[k] for k, _, _ in gone], [e.alloc for _, e, _ in gone]
-            )
+        # Reported through on_deleted, in index order.
+        self._pool.delete(list(dict.fromkeys(_hash(k) for k in keys)))
 
     def list_l2_keys(
         self,

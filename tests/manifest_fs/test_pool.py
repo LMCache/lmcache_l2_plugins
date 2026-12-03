@@ -1159,6 +1159,58 @@ def test_a_drop_is_never_reported_before_its_stores(root):
     pool.close()
 
 
+def test_a_delete_is_never_reported_before_the_store_it_undoes(root, monkeypatch):
+    """A delete of a key between its publish and its store's report is
+    reported after that store, so listeners end with the key gone; a
+    self-heal reports the same way."""
+    pool = make_pool(root)
+    events = []
+    pool.on_stored = lambda skeys, sizes: events.append(("stored", skeys))
+    pool.on_deleted = lambda skeys, sizes: events.append(("deleted", skeys))
+    a, b = item(1, QUARTER), item(2, QUARTER)
+    published, deleted = threading.Event(), threading.Event()
+    main = threading.current_thread()
+
+    def hook(point):
+        if point == "store.after_put" and threading.current_thread() is not main:
+            published.set()
+            assert deleted.wait(10)
+
+    monkeypatch.setattr(pool_mod, "fault_hook", hook)
+    t = threading.Thread(target=pool.store, args=([a],))
+    t.start()
+    assert published.wait(10)
+    assert [k for k, _, _ in pool.delete([a[0]])] == [a[0]]
+    deleted.set()
+    t.join(10)
+    assert events == [("stored", [a[1]]), ("deleted", [a[1]])]
+
+    events.clear()
+    stored, _ = pool.store([b])
+    assert pool.discard(b[0], stored[0][1]) == b[1]
+    assert events == [("stored", [b[1]]), ("deleted", [b[1]])]
+    pool.close()
+
+
+def test_a_failing_callback_fails_no_operation_and_loses_no_report(root):
+    """A callback that raises is logged: the store succeeds, and later
+    changes are still reported, in order."""
+    pool = make_pool(root)
+    events = []
+
+    def on_stored(skeys, sizes):
+        events.append(("stored", skeys))
+        raise RuntimeError("listener")
+
+    pool.on_stored = on_stored
+    pool.on_deleted = lambda skeys, sizes: events.append(("deleted", skeys))
+    a = item(1, QUARTER)
+    assert pool.store([a])[1]
+    pool.delete([a[0]])
+    assert events == [("stored", [a[1]]), ("deleted", [a[1]])]
+    pool.close()
+
+
 def test_a_restart_that_cannot_read_the_newest_super_replays_the_previous_log(
     root, monkeypatch
 ):
