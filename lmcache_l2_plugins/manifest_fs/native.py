@@ -225,16 +225,25 @@ class OwnerPool:
         self._on_dropped = cb
         self._n.set_on_dropped(cb)
 
-    def store(self, items: list) -> tuple[list[tuple[int, Entry]], bool]:
-        stored, ok = self._n.store(items)
+    def store(
+        self, items: list, deadline: Optional[float] = None
+    ) -> tuple[list[tuple[int, Entry]], bool]:
+        stored, ok = self._n.store(items, deadline)
         return [(i, to_entry(t)) for i, t in stored], ok
 
     def lookup(self, khash: bytes) -> Optional[Entry]:
         t = self._n.lookup(khash)
         return None if t is None else to_entry(t)
 
-    def read(self, khash: bytes, e: Entry, dst: Any, fmt_fp: int) -> Optional[str]:
-        return self._n.read(khash, from_entry(e), dst, fmt_fp)
+    def read(
+        self,
+        khash: bytes,
+        e: Entry,
+        dst: Any,
+        fmt_fp: int,
+        deadline: Optional[float] = None,
+    ) -> Optional[str]:
+        return self._n.read(khash, from_entry(e), dst, fmt_fp, deadline)
 
     def discard(self, khash: bytes, e: Entry) -> Optional[str]:
         return self._n.discard(khash, from_entry(e))
@@ -294,8 +303,10 @@ class PeerSet:
     def lookup(self, khash: bytes) -> bool:
         return self._n.lookup(khash)
 
-    def read(self, khash: bytes, dst: Any, fmt_fp: int) -> Optional[str]:
-        return self._n.read(khash, dst, fmt_fp)
+    def read(
+        self, khash: bytes, dst: Any, fmt_fp: int, deadline: Optional[float] = None
+    ) -> Optional[str]:
+        return self._n.read(khash, dst, fmt_fp, deadline)
 
     def tick(self) -> None:
         self._n.tick()

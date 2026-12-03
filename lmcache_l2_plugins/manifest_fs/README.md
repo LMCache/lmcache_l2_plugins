@@ -82,6 +82,7 @@ lmcache server ... --l2-adapter '{
 | `miss_refresh_ms` | 20 | A lookup miss refreshes the other pools not refreshed within this time (at most once per peer per this time; 0: only every `refresh_ms`) |
 | `io_threads` | 64 | Reads and writes of one batch in flight, and the task threads for loads from other pools |
 | `load_priority` | true | While object reads run, at most `io_threads / 8` (at least 2) object writes run at once: loads are on a request's critical path, stores are not |
+| `max_task_age_s` | 240 | A store task this old publishes nothing, and a load task this old reads nothing into L1: LMCache may then reuse the task's L1 buffers. Keep it below the L1 `read_ttl_seconds` (default 300) |
 
 - Set `shared: true` when several servers mount `root`.
 - The pool evicts by itself; it needs no `eviction` config (LMCache's eviction

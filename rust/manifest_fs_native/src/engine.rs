@@ -19,6 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -28,6 +29,7 @@ use crate::iopool::{panic_text, run_all, IoPool};
 use crate::log;
 use crate::peers::PeerSet;
 use crate::pool::{OwnerPool, StoreItem};
+use crate::sync::monotonic;
 use crate::CallbackError;
 
 /// A caller's buffer: its address and length. The caller keeps the memory
@@ -109,6 +111,9 @@ pub struct EngineConfig {
     pub num_workers: usize,
     pub io_threads: usize,
     pub efds: EventFds,
+    /// A store publishes nothing and a load reads nothing into L1 once its
+    /// task is this old: LMCache may then reuse the task's L1 buffers.
+    pub max_task_age_s: f64,
 }
 
 pub struct Engine {
@@ -120,6 +125,8 @@ pub struct Engine {
     load_io: IoPool,
     peer_load_io: IoPool,
     efds: EventFds,
+    /// `max_task_age_s`, as f64 bits (tests may change it).
+    max_task_age: AtomicU64,
     st: Mutex<State>,
     done: Condvar,
     graveyard: Mutex<Vec<KeepAlive>>,
@@ -177,6 +184,7 @@ impl Engine {
             load_io: IoPool::new("lmcache-manifest-fs-read", io),
             peer_load_io: IoPool::new("lmcache-manifest-fs-peer-read", io),
             efds: cfg.efds,
+            max_task_age: AtomicU64::new(cfg.max_task_age_s.to_bits()),
             st: Mutex::new(State {
                 closed: false,
                 next_tid: 0,
@@ -201,6 +209,20 @@ impl Engine {
         let tid = st.next_tid;
         st.next_tid += 1;
         Ok(tid)
+    }
+
+    pub fn max_task_age_s(&self) -> f64 {
+        f64::from_bits(self.max_task_age.load(Ordering::Relaxed))
+    }
+
+    pub fn set_max_task_age_s(&self, v: f64) {
+        self.max_task_age.store(v.to_bits(), Ordering::Relaxed)
+    }
+
+    /// The deadline of a task submitted now: LMCache holds the task's L1
+    /// buffers for a TTL counted from about now.
+    fn deadline(&self) -> f64 {
+        monotonic() + self.max_task_age_s()
     }
 
     /// Store task threads at most (tests: `adapter._workers._max_workers`).
@@ -269,7 +291,10 @@ impl Engine {
         keep: KeepAlive,
     ) -> Result<u64, String> {
         let me = self.clone();
-        self.submit(&self.workers, keep, move |tid| me.run_store(tid, items))
+        let deadline = self.deadline();
+        self.submit(&self.workers, keep, move |tid| {
+            me.run_store(tid, deadline, items)
+        })
     }
 
     /// A store task that failed before it could start (the shell could not
@@ -287,7 +312,7 @@ impl Engine {
         })
     }
 
-    fn run_store(&self, tid: u64, items: Vec<TaskItem>) {
+    fn run_store(&self, tid: u64, deadline: f64, items: Vec<TaskItem>) {
         let r = catch_unwind(AssertUnwindSafe(|| {
             let si: Vec<StoreItem<'_>> = items
                 .iter()
@@ -301,7 +326,7 @@ impl Engine {
                 .collect();
             // Reports the stored keys through on_stored.
             self.pool
-                .store(&si)
+                .store(&si, Some(deadline))
                 .map(|(stored, ok)| (ok, stored.iter().map(|(_, e)| e.length).sum::<u64>()))
         }));
         let (ok, nbytes) = match r {
@@ -423,8 +448,9 @@ impl Engine {
             self.peer_workers.clone()
         };
         let me = self.clone();
+        let deadline = self.deadline();
         self.submit(&workers, keep, move |tid| {
-            me.run_load(tid, &items, &khashes, own, &*listener)
+            me.run_load(tid, deadline, &items, &khashes, own, &*listener)
         })
     }
 
@@ -451,7 +477,12 @@ impl Engine {
         item: &TaskItem,
         khash: &KeyHash,
         own_only: bool,
+        deadline: f64,
     ) -> Result<(Option<&'static str>, bool), String> {
+        if monotonic() > deadline {
+            // LMCache may have given the L1 buffer to another object.
+            return Ok((Some("expired"), false));
+        }
         if let Some(why) = &item.bad {
             return Err(why.to_string());
         }
@@ -459,7 +490,7 @@ impl Engine {
         // it, until the task completes.
         let dst = unsafe { item.buf.as_mut_slice() };
         if let Some(e) = self.pool.lookup(khash) {
-            let reason = self.pool.read(khash, &e, dst, item.fp);
+            let reason = self.pool.read(khash, &e, dst, item.fp, Some(deadline));
             if matches!(reason, Some("short") | Some("crc")) {
                 // Self-heal: the stored bytes are not this object. Reported
                 // through on_deleted.
@@ -472,12 +503,13 @@ impl Engine {
             // which never wait on another pool's files.
             return Ok((Some("absent"), false));
         }
-        Ok((self.peers.read(khash, dst, item.fp), false))
+        Ok((self.peers.read(khash, dst, item.fp, Some(deadline)), false))
     }
 
     fn run_load(
         &self,
         tid: u64,
+        deadline: f64,
         items: &[TaskItem],
         khashes: &[KeyHash],
         own_only: bool,
@@ -498,7 +530,7 @@ impl Engine {
                 };
                 let idx: Vec<usize> = (0..n).collect();
                 run_all(io, idx, &|i: usize| {
-                    self.load_one(&items[i], &khashes[i], own_only)
+                    self.load_one(&items[i], &khashes[i], own_only, deadline)
                 })
                 .into_iter()
                 .map(|r| match r {
@@ -522,7 +554,7 @@ impl Engine {
             } else {
                 let mut out = Vec::with_capacity(n);
                 for i in 0..n {
-                    out.push(self.load_one(&items[i], &khashes[i], own_only)?);
+                    out.push(self.load_one(&items[i], &khashes[i], own_only, deadline)?);
                 }
                 out
             };

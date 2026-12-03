@@ -212,12 +212,17 @@ impl Drop for RLockGuard<'_> {
     }
 }
 
-/// `time.monotonic()` in seconds.
+/// `time.monotonic()` in seconds: the same clock (`CLOCK_MONOTONIC`), so a
+/// deadline the shell or a test takes from Python compares with it.
 pub fn monotonic() -> f64 {
-    use std::sync::OnceLock;
-    static T0: OnceLock<Instant> = OnceLock::new();
-    // Offset so a fresh process starts well above 0, like time.monotonic().
-    T0.get_or_init(Instant::now).elapsed().as_secs_f64() + 1.0e6
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: clock_gettime(2) into a local timespec; CLOCK_MONOTONIC always
+    // exists on Linux.
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
+    ts.tv_sec as f64 + ts.tv_nsec as f64 * 1e-9
 }
 
 pub fn secs(s: f64) -> Duration {

@@ -285,10 +285,15 @@ impl PeerSet {
     }
 
     /// Validated read of a peer object into `dst`: None, or the miss reason
-    /// (`absent`, `busy`, `errno` or one of `read_object`).
-    // `reason?` would read as "propagate an error"; None here is a hit.
-    #[allow(clippy::question_mark)]
-    pub fn read(&self, khash: &KeyHash, dst: &mut [u8], fmt_fp: u64) -> Option<&'static str> {
+    /// (`absent`, `busy`, `errno` or one of `read_object`; `expired`: past
+    /// `deadline`, no further peer is tried).
+    pub fn read(
+        &self,
+        khash: &KeyHash,
+        dst: &mut [u8],
+        fmt_fp: u64,
+        deadline: Option<f64>,
+    ) -> Option<&'static str> {
         let mut reason: Option<&'static str> = Some("absent");
         for peer in self.snapshot() {
             let e = peer.lock.lock().unwrap().table.index.get(khash).copied();
@@ -299,11 +304,11 @@ impl PeerSet {
             }
             reason = match self.data_fd(&peer, e.seg) {
                 Err(_) => Some("errno"), // dropped meanwhile; another peer may have it
-                Ok(fd) => read_object(fd, khash, &e, dst, fmt_fp, self.gate.as_deref()),
+                Ok(fd) => read_object(fd, khash, &e, dst, fmt_fp, self.gate.as_deref(), deadline),
             };
             self.exit_read(&peer);
-            if reason.is_none() {
-                return None; // a hit
+            if matches!(reason, None | Some("expired")) {
+                return reason; // a hit, or no time left for another peer
             }
         }
         reason

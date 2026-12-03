@@ -209,6 +209,21 @@ def test_loader_builds_the_typed_config(root):
         {"root": "/x", "pool_id": "a", "capacity_gb": 1, "num_workers": 0},
         {"root": "/x", "pool_id": "a", "capacity_gb": 1, "num_workers": True},
         {"root": "/x", "pool_id": "a", "capacity_gb": 1, "open_segments": 0},
+        {"root": "/x", "pool_id": "a", "capacity_gb": 1, "max_task_age_s": 0},
+        # NaN and inf would turn the task-age check off.
+        {
+            "root": "/x",
+            "pool_id": "a",
+            "capacity_gb": 1,
+            "max_task_age_s": float("nan"),
+        },
+        {
+            "root": "/x",
+            "pool_id": "a",
+            "capacity_gb": 1,
+            "max_task_age_s": float("inf"),
+        },
+        {"root": "/x", "pool_id": "a", "capacity_gb": float("nan")},
     ],
 )
 def test_invalid_config_is_rejected(fields):
@@ -340,6 +355,44 @@ def test_delete_notifies_each_deleted_key_once(root):
         adapter.submit_unlock([key(1)])  # a no-op
         assert adapter.get_usage().total_bytes_used == 0
         assert lookup(adapter, keys) == [False, False]
+    finally:
+        adapter.close()
+
+
+def test_a_store_that_outlives_its_buffers_publishes_nothing(root, monkeypatch):
+    """LMCache may reuse a store's L1 buffers once its read TTL lapses: a
+    store whose writes end after max_task_age_s publishes nothing, so no key
+    names bytes another object may have put in those buffers."""
+    arena = Arena()
+    adapter = make_adapter(root, arena.desc(), max_task_age_s=0.2)
+    main = threading.current_thread()
+
+    def hook(point):
+        if point == "store.after_data" and threading.current_thread() is not main:
+            time.sleep(0.4)  # the writes end past the deadline
+
+    monkeypatch.setattr(pool_mod, "fault_hook", hook)
+    try:
+        assert not store(adapter, [key(1)], [arena.obj((4, 1024))])
+        assert lookup(adapter, [key(1)]) == [False]
+        monkeypatch.setattr(pool_mod, "fault_hook", None)
+        assert store(adapter, [key(2)], [arena.obj((4, 1024))])  # in time
+    finally:
+        adapter.close()
+
+
+def test_a_load_past_its_task_age_leaves_l1_untouched(root):
+    """A load that starts after max_task_age_s reads nothing into its L1
+    buffer, which LMCache may have given to another object, and misses."""
+    arena = Arena()
+    adapter = make_adapter(root, arena.desc())
+    try:
+        assert store(adapter, [key(1)], [arena.obj((4, 1024), fill=1.0)])
+        # Every task is past its age at start.
+        adapter._engine.set_max_task_age_s(-1.0)
+        dst = arena.obj((4, 1024), fill=7.0)
+        assert load(adapter, [key(1)], [dst]) == [False]
+        assert bool((dst.tensor == 7.0).all())
     finally:
         adapter.close()
 

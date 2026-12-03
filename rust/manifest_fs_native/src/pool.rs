@@ -258,7 +258,9 @@ pub fn write_object(fd: Fd, e: &Entry, src: &[u8]) -> R<()> {
 /// `pool.read_object`: read and validate one object into `dst`. Accepts
 /// only an exact-length read whose CRC32 and XXH3-128, bound to `e`'s
 /// identity, equal `e`'s. Bytes outside `dst` are never written; on a miss
-/// `dst` may hold garbage. Returns None or the miss reason.
+/// `dst` may hold garbage. Returns None or the miss reason (`expired`: past
+/// `deadline`, a `monotonic()` time after which `dst` may hold another
+/// object, its buffer reused; checked right before the read).
 pub fn read_object(
     fd: Fd,
     khash: &KeyHash,
@@ -266,6 +268,7 @@ pub fn read_object(
     dst: &mut [u8],
     fmt_fp: u64,
     gate: Option<&LoadFirst>,
+    deadline: Option<f64>,
 ) -> Option<&'static str> {
     if dst.len() as u64 != e.length {
         return Some("length");
@@ -273,20 +276,27 @@ pub fn read_object(
     if fmt_fp != e.fmt_fp {
         return Some("fmt");
     }
-    match gate {
-        None => read_object_inner(fd, khash, e, dst),
-        Some(g) => {
-            struct End<'a>(&'a LoadFirst);
-            impl Drop for End<'_> {
-                fn drop(&mut self) {
-                    self.0.read_end();
-                }
+    struct End<'a>(Option<&'a LoadFirst>);
+    impl Drop for End<'_> {
+        fn drop(&mut self) {
+            if let Some(g) = self.0 {
+                g.read_end();
             }
-            g.read_begin();
-            let _end = End(g);
-            read_object_inner(fd, khash, e, dst)
         }
     }
+    if let Some(g) = gate {
+        g.read_begin();
+    }
+    let _end = End(gate);
+    if expired(deadline) {
+        return Some("expired");
+    }
+    read_object_inner(fd, khash, e, dst)
+}
+
+/// Whether `deadline` (a `monotonic()` time) has passed.
+pub fn expired(deadline: Option<f64>) -> bool {
+    deadline.is_some_and(|d| monotonic() > d)
 }
 
 fn read_object_inner(fd: Fd, khash: &KeyHash, e: &Entry, dst: &mut [u8]) -> Option<&'static str> {
@@ -593,6 +603,7 @@ struct Inner {
     seg_n: u32,
     dropped_segments: u64,
     sealed: u64,
+    expired_stores: u64,
     /// Times the segments' total size went down (`_freed`).
     freed: u64,
     /// Index changes not reported yet, `(kind, storage keys, sizes)`, queued
@@ -767,6 +778,7 @@ pub struct PoolStatus {
     pub used_bytes: u64,
     pub dropped_segments: u64,
     pub sealed: u64,
+    pub expired_stores: u64,
 }
 
 /// `(index, segment order)` at one instant.
@@ -867,6 +879,7 @@ impl OwnerPool {
                 seg_n: 0,
                 dropped_segments: 0,
                 sealed: 0,
+                expired_stores: 0,
                 freed: 0,
                 events: VecDeque::new(),
             }),
@@ -1004,8 +1017,15 @@ impl OwnerPool {
     }
 
     /// `OwnerPool.store`: write a batch, then publish it with one synced
-    /// append (group commit). Returns `(stored, ok)`.
-    pub fn store(&self, items: &[StoreItem<'_>]) -> PR<(Vec<(usize, Entry)>, bool)> {
+    /// append (group commit). Returns `(stored, ok)`. `deadline`: a
+    /// `monotonic()` time after which the payloads may no longer hold the
+    /// objects (their buffers may be reused): a batch whose writes end later
+    /// publishes nothing.
+    pub fn store(
+        &self,
+        items: &[StoreItem<'_>],
+        deadline: Option<f64>,
+    ) -> PR<(Vec<(usize, Entry)>, bool)> {
         for it in items {
             if it.src.is_empty() {
                 // Would take no space: its offset would name the next object.
@@ -1025,6 +1045,10 @@ impl OwnerPool {
                 )));
             }
         }
+        if expired(deadline) {
+            self.expired_store(); // nothing to drop or write for
+            return Ok((Vec::new(), false));
+        }
         if self.log_error().is_some() {
             // Nothing could be published: try a new log first, else fail
             // before writing data or dropping segments for it.
@@ -1034,7 +1058,7 @@ impl OwnerPool {
             }
         }
         let mut placed: Vec<Placed<'_>> = Vec::new();
-        let r = self.store_placed(items, &mut placed);
+        let r = self.store_placed(items, &mut placed, deadline);
         // `finally: self._release(placed)`: its error replaces the body's.
         match self.release(&placed) {
             Err(e) => Err(e.into()),
@@ -1046,6 +1070,7 @@ impl OwnerPool {
         &self,
         items: &[StoreItem<'a>],
         placed: &mut Vec<Placed<'a>>,
+        deadline: Option<f64>,
     ) -> PR<(Vec<(usize, Entry)>, bool)> {
         let mut ok = true;
         let mut n = 0usize;
@@ -1084,13 +1109,20 @@ impl OwnerPool {
             if n == items.len() {
                 break;
             }
+            if expired(deadline) {
+                ok = false; // never drop published objects for it
+                if placed.is_empty() {
+                    self.expired_store(); // else counted after its skipped writes
+                }
+                break;
+            }
             if !self.evict_one(seen)? {
                 // Nothing can drop: the rest fail.
                 ok = false;
                 break;
             }
         }
-        let (stored, published) = self.write_and_publish(placed)?;
+        let (stored, published) = self.write_and_publish(placed, deadline)?;
         // Before release: a segment drops only after its stores are reported.
         self.report();
         Ok((stored, ok && published))
@@ -1147,19 +1179,34 @@ impl OwnerPool {
     }
 
     /// `_write_and_publish`.
-    fn write_and_publish(&self, placed: &[Placed<'_>]) -> PR<(Vec<(usize, Entry)>, bool)> {
+    fn write_and_publish(
+        &self,
+        placed: &[Placed<'_>],
+        deadline: Option<f64>,
+    ) -> PR<(Vec<(usize, Entry)>, bool)> {
         let write = |p: &Placed<'_>| -> Option<Written> {
             let (i, khash, skey, src, at) = p;
+            if expired(deadline) {
+                return None; // its payload may be another object's now
+            }
             let (crc, digest) =
                 format::payload_checks_parts(&[src], at.seg, at.off, khash, at.length, at.fmt_fp);
             let e = Entry { crc, digest, ..*at };
+            // May wait for loads: the deadline is checked again after.
             let r = self.gate.write_begin().and_then(|()| {
-                let r = self.seg_fd(e.seg).and_then(|fd| write_object(fd, &e, src));
+                let r = if expired(deadline) {
+                    Ok(false)
+                } else {
+                    self.seg_fd(e.seg)
+                        .and_then(|fd| write_object(fd, &e, src))
+                        .map(|()| true)
+                };
                 self.gate.write_end();
                 r
             });
             match r {
-                Ok(()) => Some((*i, *khash, skey.clone(), e)),
+                Ok(false) => None,
+                Ok(true) => Some((*i, *khash, skey.clone(), e)),
                 Err(err) => {
                     log::exception(
                         log::POOL,
@@ -1191,9 +1238,21 @@ impl OwnerPool {
         } else {
             placed.iter().map(write).collect()
         };
-        let written: Vec<Written> = results.into_iter().flatten().collect();
-        let ok = written.len() == placed.len();
+        let mut written: Vec<Written> = results.into_iter().flatten().collect();
         testing::fault("store.after_data")?;
+        if !placed.is_empty() && expired(deadline) {
+            // The payloads were read when their buffers may have held other
+            // objects: publishing could name those bytes by these keys. Seal
+            // the segments holding the ranges left unwritten or unpublished,
+            // as after a failed write, so they do not hold capacity.
+            let segs: HashSet<SegId> = placed.iter().map(|p| p.4.seg).collect();
+            for seg in segs {
+                self.seal(seg);
+            }
+            self.expired_store();
+            written.clear();
+        }
+        let ok = written.len() == placed.len();
         let batch = Batch::new(
             written
                 .iter()
@@ -1217,6 +1276,15 @@ impl OwnerPool {
         Ok((stored, ok && (bok || written.is_empty())))
     }
 
+    /// `_expired_store`.
+    fn expired_store(&self) {
+        log::warning(
+            log::POOL,
+            "manifest_fs: a store outlived its deadline; nothing published",
+        );
+        self.inner.lock().unwrap().expired_stores += 1;
+    }
+
     /// The entry of an own key, or None.
     pub fn lookup(&self, khash: &KeyHash) -> Option<Entry> {
         self.inner.lock().unwrap().index.get(khash).map(|s| s.e)
@@ -1238,9 +1306,10 @@ impl OwnerPool {
         e: &Entry,
         dst: &mut [u8],
         fmt_fp: u64,
+        deadline: Option<f64>,
     ) -> Option<&'static str> {
         match self.seg_fd(e.seg) {
-            Ok(fd) => read_object(fd, khash, e, dst, fmt_fp, Some(&self.gate)),
+            Ok(fd) => read_object(fd, khash, e, dst, fmt_fp, Some(&self.gate), deadline),
             Err(_) => Some("errno"), // its segment dropped meanwhile
         }
     }
@@ -1320,6 +1389,7 @@ impl OwnerPool {
             used_bytes: inner.used_bytes,
             dropped_segments: inner.dropped_segments,
             sealed: inner.sealed,
+            expired_stores: inner.expired_stores,
         }
     }
 

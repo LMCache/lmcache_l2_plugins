@@ -1332,3 +1332,60 @@ def test_read_blocks_bounds_each_read_and_reads_the_whole_log(
     assert [s for _, s, _ in got] == keys
     sizes = [c[3] for c in io_plan.ops("pread", LOG)]
     assert max(sizes) == 4 * BLOCK and sum(sizes) >= 24 * BLOCK
+
+
+def test_a_store_past_its_deadline_drops_and_writes_nothing(root, io_plan):
+    """A store that starts after its deadline fails at once: it drops no
+    published segment for room and writes nothing."""
+    pool = make_pool(root)
+    _fill(pool, 0, 12)  # full: the next segment would need a drop
+    mark = len(io_plan.calls)
+    late = time.monotonic() - 1
+    assert pool.store([item(100, QUARTER)], late) == ([], False)
+    assert pool.status()["dropped_segments"] == 0
+    assert [c for c in io_plan.calls[mark:] if c[0] == "pwrite"] == []
+    for i in range(12):
+        assert read_back(pool, item(i, QUARTER))[0] is None
+    pool.close()
+
+
+def test_a_store_expiring_after_placement_leaves_no_capacity_held(root, io_plan):
+    """A batch whose deadline passes after it placed its objects writes and
+    publishes nothing, and seals what it placed into: the empty segment is
+    removed, so it holds no capacity until the next drop. (The Python test
+    moved a patched clock past the deadline after the start check; here the
+    start of the first write thread outlasts it.)"""
+    pool = make_pool(root)
+    io_plan.call(
+        "thread_start",
+        "lmcache-manifest-fs-write",
+        fn=lambda *a: time.sleep(0.5),
+    )
+    deadline = time.monotonic() + 0.2
+    assert pool.store([item(i, QUARTER) for i in range(4)], deadline) == ([], False)
+    assert io_plan.ops("pwrite", SEG_FILE) == []
+    st = pool.status()
+    assert st["expired_stores"] == 1
+    assert st["segments"] == 0 and st["used_bytes"] == 0
+    for i in range(4):  # the same keys store normally afterwards
+        assert pool.store([item(i, QUARTER)])[1]
+    pool.close()
+
+
+def test_a_read_past_its_deadline_leaves_dst_untouched(root, io_plan):
+    """The deadline is checked right before the read into ``dst``, after a
+    slow open of the segment (own and peer reads both go through
+    read_object)."""
+    pool = make_pool(root)
+    it = item(1, QUARTER)
+    ((_, e),) = pool.store([it])[0]
+    pool.close()
+    pool = make_pool(root)  # no cached fd: the read opens the segment
+    slow = io_plan.call("open", SEG_FILE, fn=lambda *a: time.sleep(0.3))
+    dst = memoryview(bytearray(b"\x07" * QUARTER))
+    deadline = time.monotonic() + 0.1  # passes during the open
+    assert pool.read(it[0], e, dst, 7, deadline) == "expired"
+    assert slow.hits == 1
+    assert bytes(dst) == b"\x07" * QUARTER
+    assert pool.read(it[0], e, dst, 7, time.monotonic() + 60) is None
+    pool.close()

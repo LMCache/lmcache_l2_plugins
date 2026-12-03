@@ -399,11 +399,14 @@ impl PyOwnerPool {
         })
     }
 
-    /// `store(items)`: `items` are `(key_hash, storage_key, payload, fmt_fp)`.
+    /// `store(items, deadline=None)`: `items` are `(key_hash, storage_key,
+    /// payload, fmt_fp)`; `deadline` a `time.monotonic()` time.
+    #[pyo3(signature = (items, deadline=None))]
     fn store<'py>(
         &self,
         py: Python<'py>,
         items: &Bound<'py, PyAny>,
+        deadline: Option<f64>,
     ) -> PyResult<(Bound<'py, PyList>, bool)> {
         guarded(|| {
             let mut bufs: Vec<OwnedBuffer> = Vec::new();
@@ -428,7 +431,9 @@ impl PyOwnerPool {
                 })
                 .collect();
             let pool = &self.pool;
-            let (stored, ok) = py.allow_threads(|| pool.store(&si)).map_err(pool_err)?;
+            let (stored, ok) = py
+                .allow_threads(|| pool.store(&si, deadline))
+                .map_err(pool_err)?;
             drop(si);
             let out = PyList::empty(py);
             for (i, e) in stored {
@@ -446,6 +451,7 @@ impl PyOwnerPool {
         }
     }
 
+    #[pyo3(signature = (khash, entry, dst, fmt_fp, deadline=None))]
     fn read(
         &self,
         py: Python<'_>,
@@ -453,13 +459,14 @@ impl PyOwnerPool {
         entry: EntryTuple,
         dst: &Bound<'_, PyAny>,
         fmt_fp: u64,
+        deadline: Option<f64>,
     ) -> PyResult<Option<&'static str>> {
         let k = khash_of(khash)?;
         let e = entry_from(entry)?;
         let buf = OwnedBuffer::get(dst, true)?;
         let pool = &self.pool;
         let dst = buf.slice_mut();
-        guarded(|| Ok(py.allow_threads(|| pool.read(&k, &e, dst, fmt_fp))))
+        guarded(|| Ok(py.allow_threads(|| pool.read(&k, &e, dst, fmt_fp, deadline))))
     }
 
     fn discard(&self, py: Python<'_>, khash: &[u8], entry: EntryTuple) -> PyResult<Option<String>> {
@@ -505,6 +512,7 @@ impl PyOwnerPool {
         d.set_item("used_bytes", s.used_bytes)?;
         d.set_item("dropped_segments", s.dropped_segments)?;
         d.set_item("sealed", s.sealed)?;
+        d.set_item("expired_stores", s.expired_stores)?;
         Ok(d)
     }
 
@@ -689,18 +697,20 @@ impl PyPeerSet {
         Ok(self.set.lookup(&k))
     }
 
+    #[pyo3(signature = (khash, dst, fmt_fp, deadline=None))]
     fn read(
         &self,
         py: Python<'_>,
         khash: &[u8],
         dst: &Bound<'_, PyAny>,
         fmt_fp: u64,
+        deadline: Option<f64>,
     ) -> PyResult<Option<&'static str>> {
         let k = khash_of(khash)?;
         let buf = OwnedBuffer::get(dst, true)?;
         let set = &self.set;
         let dst = buf.slice_mut();
-        guarded(|| Ok(py.allow_threads(|| set.read(&k, dst, fmt_fp))))
+        guarded(|| Ok(py.allow_threads(|| set.read(&k, dst, fmt_fp, deadline))))
     }
 
     fn tick(&self, py: Python<'_>) -> PyResult<()> {
@@ -861,7 +871,8 @@ impl PyEngine {
 #[pymethods]
 impl PyEngine {
     #[new]
-    #[pyo3(signature = (pool, peers, num_workers, io_threads, store_fd=-1, lookup_fd=-1, load_fd=-1))]
+    #[pyo3(signature = (pool, peers, num_workers, io_threads, store_fd=-1, lookup_fd=-1, load_fd=-1, max_task_age_s=240.0))]
+    #[allow(clippy::too_many_arguments)]
     fn new(
         pool: &Bound<'_, PyOwnerPool>,
         peers: &Bound<'_, PyPeerSet>,
@@ -870,6 +881,7 @@ impl PyEngine {
         store_fd: i32,
         lookup_fd: i32,
         load_fd: i32,
+        max_task_age_s: f64,
     ) -> Self {
         let engine = Engine::new(
             pool.get().pool.clone(),
@@ -882,6 +894,7 @@ impl PyEngine {
                     lookup: lookup_fd,
                     load: load_fd,
                 },
+                max_task_age_s,
             },
         );
         PyEngine { engine }
@@ -995,6 +1008,16 @@ impl PyEngine {
     #[getter]
     fn closed(&self) -> bool {
         self.engine.is_closed()
+    }
+
+    /// Age at which a task stops touching its L1 buffers (tests may set it).
+    #[getter]
+    fn max_task_age_s(&self) -> f64 {
+        self.engine.max_task_age_s()
+    }
+
+    fn set_max_task_age_s(&self, v: f64) {
+        self.engine.set_max_task_age_s(v)
     }
 
     /// Store task threads at most (tests).

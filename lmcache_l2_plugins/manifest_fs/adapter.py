@@ -27,6 +27,7 @@ from contextlib import ExitStack
 from typing import TYPE_CHECKING, Any, Optional
 import hashlib
 import logging
+import math
 import re
 import threading
 import traceback
@@ -178,7 +179,12 @@ def _order(e: native.Entry) -> tuple[int, int, int, int]:
 
 def _positive(d: dict, name: str, default: Any, kind: type) -> Any:
     value = d.get(name, default)
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value <= 0
+    ):
         raise ValueError("%s must be a positive number" % name)
     if kind is int and value != int(value):
         raise ValueError("%s must be an integer" % name)
@@ -214,6 +220,7 @@ class ManifestFsL2AdapterConfig(L2AdapterConfigBase):
         miss_refresh_ms: int = 20,
         sync_log: bool = True,
         load_priority: bool = True,
+        max_task_age_s: float = 240.0,
     ) -> None:
         super().__init__()
         self.root = root
@@ -226,6 +233,7 @@ class ManifestFsL2AdapterConfig(L2AdapterConfigBase):
         self.miss_refresh_ms = miss_refresh_ms
         self.sync_log = sync_log
         self.load_priority = load_priority
+        self.max_task_age_s = max_task_age_s
 
     @classmethod
     def from_dict(cls, d: dict) -> "ManifestFsL2AdapterConfig":
@@ -256,6 +264,7 @@ class ManifestFsL2AdapterConfig(L2AdapterConfigBase):
             miss_refresh_ms=_nonnegative(d, "miss_refresh_ms", 20),
             sync_log=_bool(d, "sync_log", True),
             load_priority=_bool(d, "load_priority", True),
+            max_task_age_s=_positive(d, "max_task_age_s", 240.0, float),
         )
 
     @classmethod
@@ -287,6 +296,10 @@ class ManifestFsL2AdapterConfig(L2AdapterConfigBase):
             "- miss_refresh_ms (int): a lookup miss refreshes the other pools "
             "not refreshed within this time, at most once per this time (0: "
             "only every refresh_ms; default 20)\n"
+            "- max_task_age_s (float): a store publishes nothing and a load "
+            "reads nothing into L1 once its task is this old, as LMCache may "
+            "then reuse the task's L1 buffers; keep it below the L1 "
+            "read_ttl_seconds, 300 by default (default 240)\n"
             "Set shared: true on the outer plugin entry when several "
             "servers mount the same root."
         )
@@ -363,6 +376,7 @@ class ManifestFsL2Adapter(L2AdapterInterface):
                 _notify_fd(self._store_efd),
                 _notify_fd(self._lookup_efd),
                 _notify_fd(self._load_efd),
+                config.max_task_age_s,
             )
             undo.pop_all()
         # The pool evicts by itself (whole segments), so LMCache's eviction

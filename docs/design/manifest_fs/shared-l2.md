@@ -447,6 +447,19 @@ disable client caching, Lustre `flock`).
 
 ## 10. Limits and follow-ups
 
+- **L1 buffer lifetime:** LMCache holds a task's L1 buffers for a TTL (read
+  300 s for stores, write 600 s for loads) and may reuse them after it,
+  without telling the adapter. A store whose writes end after
+  `max_task_age_s` (default 240, counted from submit) publishes nothing,
+  since its payloads may then have been read from another object's bytes,
+  and seals the segments it placed into (counted in `expired_stores`); one
+  that starts late places, drops and writes nothing. Each read into L1
+  checks the age right before it is issued, so a load past it reads nothing
+  more (a miss, reason `expired`). Not covered: a single read into L1
+  blocked longer than the margin, and buffers LMCache frees before the TTL
+  (a prefetch it aborts, a store controller it closes, with adapter tasks
+  still running). Closing those needs LMCache to cancel a task or to hold
+  its buffers until it ends.
 - **Weight updates (`clear()`):** not implemented. Under a weight update an
   old object is wrong KV even though it validates. The preferred fix is a
   weight version in the LMCache key (cache salt or model id per step), which
