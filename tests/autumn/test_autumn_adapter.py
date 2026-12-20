@@ -13,7 +13,6 @@ protected namespace.
 # Standard
 from types import ModuleType
 import argparse
-import asyncio
 import ctypes
 import json
 import os
@@ -67,7 +66,7 @@ class _FakeStore:
         self.data: dict[bytes, bytes] = {}
         self.fail_puts = False
         self.raise_gets = False
-        self.connects = 0
+        self.clients: list = []
         self.ttls: list[int] = []
         self.scopes: list[str] = []
         self.auth: list[tuple] = []
@@ -75,12 +74,13 @@ class _FakeStore:
         self.registered: list = []
 
 
-class _FakeBatchClient:
+class _FakeEventBatchClient:
+    """Runs each batch at submit and signals it on a real eventfd."""
+
     def __init__(
         self,
         store,
         manager,
-        per_worker_cap=16,
         direct=False,
         *,
         scope,
@@ -91,27 +91,45 @@ class _FakeBatchClient:
             raise ValueError("principal and credential are both-or-neither")
         self._store = store
         self._scope = scope
+        self._efd = os.eventfd(0, os.EFD_NONBLOCK | os.EFD_CLOEXEC)
+        self._done: list = []
+        self._next_id = 0
+        self.closed = False
+        store.clients.append(self)
         store.scopes.append(scope)
         store.auth.append((principal, credential))
 
     def _full(self, key: bytes) -> bytes:
         return self._scope.encode() + b"/" + key
 
-    def put_from(self, keys, bufs, ttl_secs=0, region=None):
+    def _finish(self, completion_of) -> int:
+        if self.closed:
+            raise RuntimeError("autumn batch client is closed")
+        self._next_id += 1
+        self._done.append(completion_of(self._next_id))
+        os.eventfd_write(self._efd, 1)
+        return self._next_id
+
+    def event_fd(self):
+        return self._efd
+
+    def submit_batch_set(self, keys, bufs, ttl_secs=0, region=None, ranks=None):
         _check_buffers(bufs)
         self._store.ttls.append(ttl_secs)
         self._store.regions.append(region)
         if self._store.fail_puts:
-            return [False] * len(keys)
-        for k, b in zip(keys, bufs, strict=True):
-            self._store.data[self._full(k)] = bytes(b)
-        return [True] * len(keys)
+            ok = [False] * len(keys)
+        else:
+            for k, b in zip(keys, bufs, strict=True):
+                self._store.data[self._full(k)] = bytes(b)
+            ok = [True] * len(keys)
+        return self._finish(lambda fid: (fid, ok, None))
 
-    def get_into(self, keys, bufs, region=None):
+    def submit_batch_get(self, keys, bufs, region=None):
         _check_buffers(bufs)
         self._store.regions.append(region)
         if self._store.raise_gets:
-            raise RuntimeError("cluster unreachable")
+            return self._finish(lambda fid: (fid, None, "cluster unreachable"))
         out = []
         for k, b in zip(keys, bufs, strict=True):
             v = self._store.data.get(self._full(k))
@@ -120,10 +138,27 @@ class _FakeBatchClient:
                 continue
             ctypes.memmove(ctypes.addressof(ctypes.c_char.from_buffer(b)), v, len(v))
             out.append(True)
+        return self._finish(lambda fid: (fid, out, None))
+
+    def submit_batch_exists(self, keys):
+        out = [self._full(k) in self._store.data for k in keys]
+        return self._finish(lambda fid: (fid, out, None))
+
+    def submit_batch_delete(self, keys):
+        for k in keys:
+            self._store.data.pop(self._full(k), None)
+        return self._finish(lambda fid: (fid, [True] * len(keys), None))
+
+    def drain_completions(self):
+        try:
+            os.eventfd_read(self._efd)
+        except BlockingIOError:
+            pass
+        out, self._done = self._done, []
         return out
 
-    def exists(self, keys):
-        return [self._full(k) in self._store.data for k in keys]
+    def close(self):
+        self.closed = True
 
 
 class _FakeRegion:
@@ -142,24 +177,6 @@ class _FakeRegion:
         self.unregistered = True
 
 
-class _FakeClient:
-    def __init__(self, store, scope):
-        self._store = store
-        self._scope = scope
-
-    @classmethod
-    async def connect(cls, manager, scope, principal=None, credential=None):
-        _FAKE_STORE.connects += 1
-        await asyncio.sleep(0.05)
-        return cls(_FAKE_STORE, scope)
-
-    async def delete(self, key):
-        self._store.data.pop(self._scope.encode() + b"/" + key, None)
-
-    async def close(self):
-        pass
-
-
 _FAKE_STORE = _FakeStore()
 
 
@@ -168,8 +185,7 @@ def fake_autumn(monkeypatch):
     global _FAKE_STORE
     _FAKE_STORE = _FakeStore()
     mod = ModuleType("autumn")
-    mod.BatchClient = lambda *a, **kw: _FakeBatchClient(_FAKE_STORE, *a, **kw)
-    mod.Client = _FakeClient
+    mod.EventBatchClient = lambda *a, **kw: _FakeEventBatchClient(_FAKE_STORE, *a, **kw)
     mod.transports = []
     mod.set_transport = mod.transports.append
     mod.register = _FakeRegion
@@ -271,14 +287,17 @@ def l1_desc(arena: torch.Tensor) -> L1MemoryDesc:
 class TestAutumnL2AdapterConfig:
     def test_plugin_loader_builds_the_typed_config(self, fake_autumn):
         store_, _ = fake_autumn
-        make_adapter(namespace="lmc", num_workers=2).close()
+        make_adapter(namespace="lmc").close()
         assert store_.scopes == ["lmc"]
+
+    def test_num_workers_is_accepted_and_ignored(self, fake_autumn):
+        cfg = AutumnL2AdapterConfig.from_dict({"manager": "m:1", "num_workers": 4})
+        assert not hasattr(cfg, "num_workers")
 
     def test_defaults(self):
         cfg = AutumnL2AdapterConfig.from_dict({"manager": "10.0.0.1:9001"})
         assert cfg.namespace == "kvc"
         assert cfg.credential_file == ""
-        assert cfg.num_workers == 4
         assert cfg.transport == "tcp"
         assert cfg.direct is False
         assert cfg.ttl_secs == 0
@@ -291,7 +310,6 @@ class TestAutumnL2AdapterConfig:
             {"manager": ""},
             {"manager": "m:1", "namespace": "a/b"},
             {"manager": "m:1", "namespace": ""},
-            {"manager": "m:1", "num_workers": 0},
             {"manager": "m:1", "transport": "rdma"},
             {"manager": "m:1", "direct": "yes"},
             {"manager": "m:1", "ttl_secs": -1},
@@ -308,7 +326,6 @@ class TestAutumnL2AdapterConfig:
             "manager",
             "namespace",
             "credential_file",
-            "num_workers",
             "transport",
             "direct",
             "ttl_secs",
@@ -488,7 +505,7 @@ class TestAutumnL2Adapter:
         finally:
             adapter.close()
 
-    def test_concurrent_deletes_share_one_connection(self, fake_autumn):
+    def test_concurrent_deletes_share_one_client(self, fake_autumn):
         store_, _ = fake_autumn
         adapter = make_adapter(max_capacity_gb=1)
         try:
@@ -504,16 +521,40 @@ class TestAutumnL2Adapter:
             assert lookup(adapter, keys) == [False] * 8
         finally:
             adapter.close()
-        assert store_.connects == 1
+        assert len(store_.clients) == 1
 
     def test_close_is_idempotent_and_refuses_new_work(self, fake_autumn):
-        _, mod = fake_autumn
-        conn = AutumnConnector(mod, "127.0.0.1:9001", "kvc")
+        store_, mod = fake_autumn
+        conn = AutumnConnector(mod.EventBatchClient("127.0.0.1:9001", scope="kvc"))
         conn.submit_batch_exists(["m@0@0@ab"])
         conn.close()
         conn.close()
         with pytest.raises(RuntimeError):
             conn.submit_batch_exists(["m@0@0@ab"])
+
+    def test_completions_follow_lmcache_rules(self, fake_autumn):
+        store_, mod = fake_autumn
+        conn = AutumnConnector(mod.EventBatchClient("127.0.0.1:9001", scope="kvc"))
+        buf = bytearray(8)
+        stored = conn.submit_batch_set(["m@0@0@ab"], [memoryview(buf)])
+        store_.fail_puts = True
+        failed = conn.submit_batch_set(["m@0@0@cd"], [memoryview(buf)])
+        probe = conn.submit_batch_exists(["m@0@0@ab", "m@0@0@cd"])
+        store_.raise_gets = True
+        broken = conn.submit_batch_get(["m@0@0@ab"], [memoryview(buf)])
+        got = {c[0]: c for c in conn.drain_completions()}
+        # A set is ok only when every key was written.
+        assert got[stored] == (stored, True, "", [True])
+        assert got[failed] == (failed, False, "", [False])
+        # Another op is ok when it ran, whatever its keys found.
+        assert got[probe] == (probe, True, "", [True, False])
+        assert got[broken] == (broken, False, "cluster unreachable", None)
+        conn.close()
+
+    def test_adapter_close_closes_the_client(self, fake_autumn):
+        store_, _ = fake_autumn
+        make_adapter().close()
+        assert [c.closed for c in store_.clients] == [True]
 
 
 # =============================================================================
@@ -562,14 +603,25 @@ class TestAutumnL2AdapterIntegration:
         return TensorMemoryObj(raw, metadata, parent_allocator=None)
 
     def test_store_lookup_load_delete(self):
+        # Third Party
+        import autumn
+
         n = self.N
         keys = [create_object_key(i, self.model) for i in range(n)]
         objs = [self.arena_obj(i, float(i)) for i in range(n)]
         assert lookup(self.adapter, keys) == [False] * n
+        before = autumn.ucx_am_counters()
         assert store(self.adapter, keys, objs)
         assert lookup(self.adapter, keys) == [True] * n
         out = [self.arena_obj(n + i, -1.0) for i in range(n)]
         assert load(self.adapter, keys, out) == [True] * n
+        if os.environ.get("AUTUMN_TRANSPORT", "tcp") == "ucx":
+            after = autumn.ucx_am_counters()
+            moved = {k: after[k] - before[k] for k in after}
+            # Every chunk is in the registered L1 arena: no copy either way.
+            nbytes = n * self.SIZE * 4
+            assert moved["sent_memh"] >= nbytes and moved["staged"] == 0, moved
+            assert moved["in_place"] >= nbytes and moved["landed"] == 0, moved
         for a, b in zip(objs, out, strict=True):
             assert torch.equal(a.tensor, b.tensor)
         self.adapter.submit_unlock(keys)
