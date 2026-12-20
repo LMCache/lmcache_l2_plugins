@@ -16,12 +16,8 @@ from manifest_fs_helpers import (
     key_index,
     make_pool,
     pool_files,
-    power_loss,
-    power_loss_child,
     read_back,
-    read_journal,
     read_super_of,
-    size_of,
 )
 import pytest
 
@@ -207,101 +203,6 @@ def test_crash_after_a_drop_record_finishes_the_drop_at_start(root):
     pool.close()
 
 
-def test_put_whose_data_never_landed_is_dropped_on_first_load(root):
-    """Data is not synced before its PUT, so a crash can leave a PUT over a
-    range that holds zeros; the recovered entry is a miss, its self-heal
-    deletes it for good, and its neighbours still load."""
-    crash_child(
-        root,
-        """
-        pool = make_pool(root)
-        pool.store([item(3, 5000)])
-        real = fmt.pwrite_full
-        def drop_data(fd, bufs, off, n):
-            if "/seg." not in os.readlink("/proc/self/fd/%d" % fd):
-                real(fd, bufs, off, n)
-        fmt.pwrite_full = drop_data  # the writeback never happens
-        assert pool.store([item(2, 9000)])[1]
-        """,
-    )
-    pool = make_pool(root)
-    b, c = item(2, 9000), item(3, 5000)
-    e = pool.lookup(b[0])
-    assert e is not None  # the PUT survived
-    assert read_back(pool, b)[0] == "crc"
-    assert pool.discard(b[0], e) == b[1]  # the self-heal of a load
-    assert read_back(pool, c) == (None, bytes(c[2]))
-    pool.close()
-    pool = make_pool(root)
-    assert pool.lookup(b[0]) is None
-    pool.close()
-
-
 # --------------------------------------------------------------------------
 # Simulated power loss: kill -9, then drop any subset of the unsynced writes
 # --------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("sync_log", [True, False])
-@pytest.mark.parametrize(
-    "point, nth, background",
-    [
-        ("store.after_data", 50, False),
-        ("store.after_put", 50, False),
-        ("rotate.log_written", 12, False),
-        ("drop.after_record", 2, False),
-        ("never", 0, False),  # the child runs to the end and exits without close
-        ("rotate.background_written", 6, True),
-        ("rotate.log_written", 6, True),
-        ("store.after_put", 50, True),
-    ],
-)
-def test_power_loss_may_lose_but_never_returns_wrong_bytes(
-    root, tmp_path, point, nth, sync_log, background
-):
-    """kill -9 at each ordering step, then drop any subset of the unsynced
-    writes (sector granular, any order); with ``sync_log`` off the appends
-    are unsynced too, so more is lost, never anything wrong. Every load that
-    succeeds returns exactly the bytes stored for its key, also after the
-    recovered pool stores and drops more; with nothing dropped, every key the pool had
-    published is recovered and loads."""
-    journal = str(tmp_path / "journal")
-    nops = 80
-    acked, live = power_loss_child(
-        root, journal, point, nth, nops, sync_log, background
-    )
-    assert len(acked) > 20
-    records = read_journal(journal)
-    lost_total = 0
-    for p_lose in (0.0, 0.3, 1.0):
-        for seed in range(3 if p_lose else 1):
-            dst = str(tmp_path / ("pl_%g_%d" % (p_lose, seed)))
-            power_loss(records, root, dst, p_lose, seed)
-            pool = make_pool(dst)
-            ok, missed = set(), set()
-            for i in range(nops):
-                reason, got = read_back(pool, item(i, size_of(i)))
-                if reason is None:
-                    assert got == bytes(item(i, size_of(i))[2]), (p_lose, i)
-                    ok.add(i)
-                elif reason != "absent":
-                    missed.add(i)
-            if p_lose == 0.0:  # a plain kill -9 loses nothing published
-                assert live <= ok, sorted(live - ok)
-                assert missed == set()
-            lost_total += len(live - ok)
-            # Store until the pool drops a segment (how full the recovered
-            # pool is depends on what the simulated loss kept).
-            end = nops
-            while pool.status()["dropped_segments"] == 0 and end < nops + 200:
-                pool.store([item(end, size_of(end))])
-                if end % 2:
-                    pool.delete([item(end - 1, 1)[0]])
-                end += 1
-            assert pool.status()["dropped_segments"] > 0
-            for i in range(end):
-                reason, got = read_back(pool, item(i, size_of(i)))
-                if reason is None:
-                    assert got == bytes(item(i, size_of(i))[2]), (p_lose, i)
-            pool.close()
-    assert lost_total > 0  # the simulation did drop published objects

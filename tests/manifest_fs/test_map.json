@@ -1,0 +1,1181 @@
+{
+ "what": "the manifest_fs test suite before the swap (commit e0ace51): every test function of the Python engine's test modules and its kind; ported tests name the test that carries their assertions to the Rust engine",
+ "rows": [
+  {
+   "module": "test_crash",
+   "test": "test_kill_9_mid_store_recovers_a_prefix",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_crash",
+   "test": "test_crash_at_each_ordering_step",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_crash",
+   "test": "test_crash_in_a_background_rotation_keeps_what_was_acknowledged",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_crash",
+   "test": "test_crash_after_a_drop_record_finishes_the_drop_at_start",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_crash",
+   "test": "test_put_whose_data_never_landed_is_dropped_on_first_load",
+   "kind": "ported",
+   "coverage": "test_native_crash_seams::test_put_whose_data_never_landed_is_dropped_on_first_load"
+  },
+  {
+   "module": "test_crash",
+   "test": "test_power_loss_may_lose_but_never_returns_wrong_bytes",
+   "kind": "ported",
+   "coverage": "test_native_crash_seams::test_power_loss_may_lose_but_never_returns_wrong_bytes"
+  },
+  {
+   "module": "test_format",
+   "test": "test_crc_matches_zlib_including_seeds",
+   "kind": "ported",
+   "coverage": "rust checks::tests::crc_matches_zlib"
+  },
+  {
+   "module": "test_format",
+   "test": "test_payload_checks_bind_bytes_to_what_and_where_they_are",
+   "kind": "ported",
+   "coverage": "test_native_format::test_golden_vectors_match_format_py_and_native, test_native_format::test_payload_checks_random_sizes"
+  },
+  {
+   "module": "test_format",
+   "test": "test_payload_checks_of_parts_equal_the_whole",
+   "kind": "ported",
+   "coverage": "rust checks::tests::fused_equals_parts"
+  },
+  {
+   "module": "test_format",
+   "test": "test_zero_and_shifted_payloads_do_not_validate",
+   "kind": "ported",
+   "coverage": "test_native_format::test_payload_checks_random_sizes; reads of zeros: test_native_peers_seams::test_put_visible_before_its_data_is_a_miss_then_a_hit"
+  },
+  {
+   "module": "test_format",
+   "test": "test_entry_alloc_is_the_padded_payload",
+   "kind": "ported",
+   "coverage": "rust format::tests::sizes"
+  },
+  {
+   "module": "test_format",
+   "test": "test_a_super_of_another_format_is_refused_not_ignored",
+   "kind": "ported",
+   "coverage": "test_native_format::test_super_decode_differential_fuzz"
+  },
+  {
+   "module": "test_format",
+   "test": "test_log_blocks_roundtrip_and_stop_at_first_invalid_block",
+   "kind": "ported",
+   "coverage": "rust format::tests::roundtrip_blocks, test_native_format::test_parse_block_differential_fuzz"
+  },
+  {
+   "module": "test_format",
+   "test": "test_read_log_stops_at_the_first_invalid_block",
+   "kind": "ported",
+   "coverage": "test_native_format::test_parse_block_differential_fuzz"
+  },
+  {
+   "module": "test_format",
+   "test": "test_unknown_record_type_fails_closed",
+   "kind": "ported",
+   "coverage": "test_native_format::test_parse_block_differential_fuzz"
+  },
+  {
+   "module": "test_format",
+   "test": "test_a_last_put_whose_key_runs_past_the_block_fails_closed",
+   "kind": "ported",
+   "coverage": "test_native_format::test_parse_block_differential_fuzz"
+  },
+  {
+   "module": "test_format",
+   "test": "test_record_overrunning_its_block_fails_closed",
+   "kind": "ported",
+   "coverage": "test_native_format::test_parse_block_differential_fuzz"
+  },
+  {
+   "module": "test_format",
+   "test": "test_longest_key_fits_one_block_and_longer_records_are_refused",
+   "kind": "ported",
+   "coverage": "test_native_format::test_pack_blocks_matches_and_rejects_like_format_py"
+  },
+  {
+   "module": "test_format",
+   "test": "test_super_newest_valid_copy_wins",
+   "kind": "ported",
+   "coverage": "rust format::tests::super_newest_valid_copy_wins"
+  },
+  {
+   "module": "test_format",
+   "test": "test_fmt_fingerprint_separates_layouts_of_equal_length",
+   "kind": "ported",
+   "coverage": "test_native_format::test_the_cached_layout_fingerprint_is_format_py_s (format.py's frozen fingerprints)"
+  },
+  {
+   "module": "test_format",
+   "test": "test_file_names_roundtrip_through_their_patterns",
+   "kind": "ported",
+   "coverage": "rust format::tests::names, test_native_format::test_golden_vectors_match_format_py_and_native"
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_loader_builds_the_typed_config",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_invalid_config_is_rejected",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_config_defaults",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_help_names_every_field",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_small_l1_alignment_is_refused_with_o_direct",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_mixed_chunk_sizes_roundtrip",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_wrong_layout_or_larger_buffer_is_a_miss",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_corrupt_own_object_is_a_miss_and_is_deleted",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_oversized_object_fails_the_task",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_delete_notifies_each_deleted_key_once",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_dropped_segments_are_reported_and_usage_follows_the_pool",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_list_l2_keys_pages_in_store_order",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_memory_tags_follow_shared",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_recovered_usage_is_counted_once_with_identity",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_log_error_reports_unhealthy_until_a_new_log_works",
+   "kind": "ported",
+   "coverage": "test_native_adapter_seams::test_log_error_reports_unhealthy_until_a_new_log_works"
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_close_raises_again_until_the_stuck_store_returns",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_close_returns_while_a_store_hangs",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_hung_peer_loads_leave_own_stores_and_loads_running",
+   "kind": "ported",
+   "coverage": "test_native_adapter_seams::test_hung_peer_loads_leave_own_stores_and_loads_running"
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_close_returns_while_a_peer_load_hangs",
+   "kind": "ported",
+   "coverage": "test_native_adapter_seams::test_close_returns_while_a_peer_load_hangs"
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_own_only_load_of_a_key_deleted_before_it_runs_misses",
+   "kind": "ported",
+   "coverage": "test_native_adapter_seams::test_own_only_load_of_a_key_deleted_before_it_runs_misses"
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_a_failed_constructor_releases_what_it_opened",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_close_runs_every_step_even_if_one_raises",
+   "kind": "ported",
+   "coverage": "test_native_adapter_seams::test_close_runs_every_step_even_if_one_raises"
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_a_key_stored_again_after_a_delete_is_listed_once",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_a_raising_access_listener_does_not_lose_the_load_result",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_an_own_load_does_not_wait_for_a_store_task",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_open_segments_defaults_to_16",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_manifest_fs_adapter",
+   "test": "test_open_segments_sets_the_pool_streams_apart_from_the_workers",
+   "kind": "ported",
+   "coverage": "test_native_adapter_seams::test_open_segments_sets_the_pool_streams_apart_from_the_workers"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_new_pool_dirs_are_discovered_every_discover_ticks",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_new_pool_dirs_are_discovered_every_discover_ticks"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_namespace_without_pools_yet_is_not_an_error",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_peer_reads_validated_bytes_and_sees_deletes",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_put_visible_before_its_data_is_a_miss_then_a_hit",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_put_visible_before_its_data_is_a_miss_then_a_hit"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_stale_entry_after_a_drop_misses_or_reads_the_right_bytes",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_rebuild_applies_a_log_of_many_blocks_one_block_at_a_time",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_a_rebuild_applies_a_log_of_many_blocks_one_block_at_a_time"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_peer_log_switch_rebuilds_off_the_tick",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_reader_skips_its_own_pool",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_same_key_in_two_pools_tables_never_merge",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_malformed_log_fails_only_that_peer_until_a_newer_super",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_unknown_format_version_fails_the_peer",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_peer_without_a_log_yet_is_skipped",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_reader_ignores_a_super_that_moves_back",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_peer_read_that_fails_falls_back_to_another",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_a_peer_read_that_fails_falls_back_to_another"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_two_owners_of_one_pool_give_readers_right_bytes_or_misses",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_one_broken_peer_does_not_stall_the_others",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_one_broken_peer_does_not_stall_the_others"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_blocked_peer_does_not_stall_the_others",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_blocked_peer_does_not_stall_the_others"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_blocked_pool_listing_does_not_stall_the_peers",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_blocked_pool_listing_does_not_stall_the_peers"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_reader_opens_peer_files_read_only",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_blocked_first_open_does_not_stall_the_others",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_blocked_first_open_does_not_stall_the_others"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_blocked_peer_reads_are_capped",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_blocked_peer_reads_are_capped"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_reads_past_the_cap_of_a_healthy_peer_wait_for_a_slot",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_reads_past_the_cap_of_a_healthy_peer_wait_for_a_slot"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_segment_dropped_while_its_file_opens_is_not_kept_open",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_a_segment_dropped_while_its_file_opens_is_not_kept_open"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_recreated_pool_is_read_after_an_estale_reopen",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_recreated_pool_is_read_after_an_estale_reopen"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_the_first_32_pools_by_name_are_indexed_and_the_rest_counted",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_later_copy_survives_an_earlier_del_on_a_reader",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_two_processes_two_pools_cross_read",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_churn_race_never_returns_wrong_bytes",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_sigstopped_reader_misses_or_reads_the_right_bytes",
+   "kind": "ported",
+   "coverage": "test_peers::test_sigstopped_reader_misses_or_reads_the_right_bytes (its child built the Python PeerSet and patched peers.read_object; now it pauses the engine's segment pread through the I/O hook)"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_power_loss_under_a_reader_never_returns_wrong_bytes",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_failed_peer_keeps_no_segment_open",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_failing_close_of_one_peer_fd_still_closes_the_others",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_a_failing_close_of_one_peer_fd_still_closes_the_others"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_rebuild_whose_old_log_fails_to_close_follows_the_new_log",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_a_rebuild_whose_old_log_fails_to_close_follows_the_new_log"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_the_owner_lock_survives_a_reader_of_the_same_pool",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_peer_of_another_format_fails_once",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_lookup_miss_refreshes_peers_before_the_next_tick",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_miss_storm_refreshes_each_peer_once_per_interval",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_a_miss_storm_refreshes_each_peer_once_per_interval"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_refresh_thread_that_cannot_start_leaves_the_peer_idle",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_a_refresh_thread_that_cannot_start_leaves_the_peer_idle"
+  },
+  {
+   "module": "test_peers",
+   "test": "test_a_missing_super_is_looked_up_again_after_listing_its_dir",
+   "kind": "ported",
+   "coverage": "test_native_peers_seams::test_a_missing_super_is_looked_up_again_after_listing_its_dir"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_mixed_sizes_in_one_batch_roundtrip",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_roundtrip_with_o_direct_on_a_disk_backed_dir",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_existing_keys_are_skipped",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_oversized_object_fails_the_whole_batch",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_overlong_key_fails_the_batch_without_fencing",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_load_requires_exact_length_and_fingerprint",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_load_never_writes_past_the_object",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_corruption_is_a_miss_and_self_heals",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_truncated_object_is_a_short_read",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_foreign_bytes_over_an_object_never_validate",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_the_same_key_written_for_another_place_is_a_miss",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_last_block_padding_is_zero_after_a_longer_tail",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_delete_returns_indexed_keys_and_is_replayed",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_own_reads_racing_stores_and_drops_never_return_wrong_bytes",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_segment_size_follows_the_capacity",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_segments_fit_the_objects_within_the_bounds",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_capacity_too_small_for_the_streams_is_refused",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_stores_go_round_robin_over_the_streams",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_failed_write_seals_its_segment",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_failed_write_seals_its_segment"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_the_oldest_segment_drops_first_whatever_was_read",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_deleted_space_returns_only_when_its_segment_drops",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_two_owners_of_one_pool_never_mix_bytes",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_live_owner_refuses_a_second_one",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_live_owner_refuses_a_second_one"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_mount_without_fcntl_locks_still_starts",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_mount_without_fcntl_locks_still_starts"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_o_direct_einval_is_refused",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_o_direct_einval_is_refused"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_unknown_format_version_refuses_to_start",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_both_super_copies_torn_starts_an_empty_pool",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_warm_restart_recovers_exactly_the_published_keys",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_restart_with_another_capacity_and_streams_keeps_every_object",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_start_writes_a_compacted_log_and_removes_what_it_does_not_name",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_torn_last_log_block_loses_only_that_batch",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_file_names_are_never_reused_across_restarts",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_random_operations_match_a_model",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_concurrent_stores_share_one_append",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_concurrent_stores_share_one_append"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_failed_group_append_fails_every_batch_and_starts_a_new_log",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_failed_group_append_fails_every_batch_and_starts_a_new_log"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_data_write_failure_fails_only_its_batch_in_a_group",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_data_write_failure_fails_only_its_batch_in_a_group"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_rotation_inside_a_group_append_keeps_every_key",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_rotation_inside_a_group_append_keeps_every_key"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_rotations_keep_every_published_key_under_concurrent_stores",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_size_rotation_replaces_the_log_and_names_increase",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_background_rotation_keeps_what_the_old_log_took_meanwhile",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_full_log_finishes_the_background_rotation",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_full_log_finishes_the_background_rotation"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_failed_background_write_keeps_the_current_log",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_failed_background_write_keeps_the_current_log"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_close_during_a_background_rotation_removes_its_log",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_background_rotation_sees_a_multi_key_delete_whole",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_background_rotation_sees_a_multi_key_delete_whole"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_failed_del_append_does_not_switch_to_a_log_that_has_the_key",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_failed_del_append_does_not_switch_to_a_log_that_has_the_key"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_no_put_is_acknowledged_once_a_background_switch_saw_a_later_owner",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_no_put_is_acknowledged_once_a_background_switch_saw_a_later_owner"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_close_while_a_background_rotation_starts",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_close_while_a_background_rotation_starts"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_failed_close_after_a_landed_super_still_stops_acknowledging",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_failed_close_after_a_landed_super_still_stops_acknowledging"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_append_error_recovery_does_not_wait_for_a_hung_background_write",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_append_error_recovery_does_not_wait_for_a_hung_background_write"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_failed_log_append_moves_to_a_new_log_without_the_batch",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_failed_log_append_moves_to_a_new_log_without_the_batch"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_failed_del_append_still_deletes",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_failed_del_append_still_deletes"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_rotation_failing_once_fails_its_batch_only",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_rotation_failing_once_fails_its_batch_only"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_stores_fail_until_a_rotation_works",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_stores_fail_until_a_rotation_works"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_super_write_that_landed_but_failed_loses_no_acknowledged_put",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_super_write_that_landed_but_failed_loses_no_acknowledged_put"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_data_is_never_synced_and_every_append_is",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_data_is_never_synced_and_every_append_is"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_size_rotation_keeps_the_batch_it_follows",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_an_unlink_error_on_the_old_log_does_not_fail_stores",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_an_unlink_error_on_the_old_log_does_not_fail_stores"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_an_unlink_error_on_a_dropped_segment_does_not_fail_the_store",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_an_unlink_error_on_a_dropped_segment_does_not_fail_the_store"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_store_that_outlives_close_writes_nothing",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_both_super_copies_torn_starts_above_every_epoch_on_disk",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_discard_removes_only_the_current_entry",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_later_copy_survives_an_earlier_del_on_replay",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_malformed_log_refuses_to_start",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_segment_with_a_store_in_flight_is_never_dropped",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_failed_writes_count_only_what_they_placed",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_failed_writes_count_only_what_they_placed"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_long_enospc_keeps_every_published_object",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_long_enospc_keeps_every_published_object"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_close_does_not_wait_for_a_hung_log_write",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_close_does_not_wait_for_a_hung_log_write"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_store_that_outlives_close_drops_nothing",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_superseded_owner_never_overwrites_the_new_super",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_new_log_name_is_synced_before_super_names_it",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_new_log_name_is_synced_before_super_names_it"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_second_owner_in_this_process_is_busy_until_close",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_concurrent_stores_of_one_key_publish_it_once",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_key_whose_first_store_fails_is_acknowledged_by_nobody",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_key_whose_first_store_fails_is_acknowledged_by_nobody"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_batch_larger_than_the_free_space_stores_a_prefix",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_used_bytes_never_exceed_the_capacity",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_failed_segment_preallocation_leaks_no_fd",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_failed_segment_preallocation_leaks_no_fd"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_segment_dropped_while_its_file_opens_is_not_cached",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_segment_dropped_while_its_file_opens_is_not_cached"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_transient_super_open_error_does_not_leave_the_pool_owned",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_transient_super_open_error_does_not_leave_the_pool_owned"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_drop_is_never_reported_before_its_stores",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_batch_whose_every_write_fails_leaves_no_segment_behind",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_batch_whose_every_write_fails_leaves_no_segment_behind"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_restart_that_cannot_read_the_newest_super_replays_the_previous_log",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_stores_into_a_full_pool_always_make_room",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_store_of_indexed_keys_only_drops_nothing",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_superseded_owner_drops_nothing",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_platform_without_o_direct_is_refused",
+   "kind": "retired",
+   "coverage": "retired: checks format.O_DIRECT unset, a platform the Rust engine (Linux only, where O_DIRECT exists) cannot run on; a filesystem refusing O_DIRECT is test_native_pool_seams::test_a_super_open_without_o_direct_is_refused"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_newest_super_whose_log_is_gone_falls_back_to_the_older_copy",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_fallback_start_keeps_the_files_only_the_newer_log_names",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_fallback_start_keeps_the_files_only_the_newer_log_names"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_repeated_failed_super_writes_keep_at_most_one_unsettled_log",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_repeated_failed_super_writes_keep_at_most_one_unsettled_log"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_key_stored_twice_into_one_segment_is_listed_once",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_segment_fd_that_fails_to_close_still_releases_the_pool",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_segment_fd_that_fails_to_close_still_releases_the_pool"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_stuck_commit_that_fails_after_close_still_releases_the_pool",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_stuck_commit_that_fails_after_close_still_releases_the_pool"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_drop_that_outlives_close_leaves_its_segment",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_drop_that_outlives_close_leaves_its_segment"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_drop_whose_owner_turns_out_superseded_leaves_its_segment",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_drop_whose_owner_turns_out_superseded_leaves_its_segment"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_two_stores_that_need_one_new_segment_drop_one",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_two_stores_that_need_one_new_segment_drop_one"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_an_error_closing_the_log_still_releases_the_pool",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_an_error_closing_the_log_still_releases_the_pool"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_super_open_without_o_direct_is_refused",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_super_open_without_o_direct_is_refused"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_store_fails_fast_while_no_log_can_be_started",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_store_fails_fast_while_no_log_can_be_started"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_a_start_survives_another_client_creating_the_pools_dir",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_a_start_survives_another_client_creating_the_pools_dir"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_the_objects_of_one_batch_are_written_at_once",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_the_objects_of_one_batch_are_written_at_once"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_run_all_returns_only_after_every_call_ended",
+   "kind": "ported",
+   "coverage": "rust: iopool.rs::run_all_returns_only_after_every_call_ended"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_run_all_returns_when_queued_calls_are_cancelled",
+   "kind": "ported",
+   "coverage": "rust: iopool.rs::cancel_queued_reports_cancelled"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_run_all_waits_for_running_calls_before_an_interrupt",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_run_all_waits_for_running_calls_before_an_interrupt"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_run_all_does_not_run_a_call_whose_submit_failed",
+   "kind": "ported",
+   "coverage": "rust: iopool.rs::a_call_whose_submit_failed_never_runs"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_an_empty_object_is_refused_before_anything_is_written",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_sync_log_off_skips_the_append_sync_only",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_sync_log_off_skips_the_append_sync_only"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_sync_log_off_still_syncs_a_drop_before_its_segment_goes",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_sync_log_off_still_syncs_a_drop_before_its_segment_goes"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_load_first_limits_writes_only_while_reads_run",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_load_first_limits_writes_only_while_reads_run"
+  },
+  {
+   "module": "test_pool",
+   "test": "test_load_priority_off_never_limits_writes",
+   "kind": "kept",
+   "coverage": ""
+  },
+  {
+   "module": "test_pool",
+   "test": "test_closing_the_gate_fails_writes_waiting_for_a_slot",
+   "kind": "ported",
+   "coverage": "test_native_pool_seams::test_closing_the_gate_fails_writes_waiting_for_a_slot"
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+# Pinned so that CI's fmt and clippy checks change only with this file.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

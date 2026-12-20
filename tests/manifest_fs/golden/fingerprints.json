@@ -1,0 +1,2677 @@
+{
+ "producer": "tests/manifest_fs/golden/make_golden_fingerprints.py",
+ "engine": "python (format.fmt_fingerprint)",
+ "commit": "9ca230d68d1dd1ef0da40311805001c633fee0b4",
+ "layouts": [
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 13691390938305308297
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 13691390938305308297
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 17561556533786417294
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 17561556533786417294
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 13114694305446278463
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 13114694305446278463
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 8606644359276341179
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 8606644359276341179
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 4798960895238180398
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 4798960895238180398
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 10440976775944080848
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 10440976775944080848
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 13467806704465206162
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 13467806704465206162
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 9347323488640127668
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 9347323488640127668
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 5791974777456234821
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 5791974777456234821
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 10606446969792212678
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 10606446969792212678
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 10996888716747618185
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 10996888716747618185
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 14466683305145585879
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 14466683305145585879
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 7473672534547289395
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 7473672534547289395
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 13037980831524505272
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 13037980831524505272
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 1604422587370221783
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 1604422587370221783
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 12469762359644691513
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 12469762359644691513
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 10487410261096020621
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 10487410261096020621
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 7194213310116737855
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 7194213310116737855
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 14775862947288639101
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 14775862947288639101
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 15589769289594928141
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 15589769289594928141
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 1674880806598080547
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 1674880806598080547
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 10705491973160071416
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 10705491973160071416
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 14407134333339972706
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 14407134333339972706
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 6675739807324491357
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 6675739807324491357
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 18422533157722173531
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 18422533157722173531
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 6552119221155054050
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 6552119221155054050
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 2343583156280527189
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 2343583156280527189
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 10378646855222910571
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 10378646855222910571
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 12430461160191615001
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 12430461160191615001
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 3160263246693313515
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 3160263246693313515
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 14412668424262913205
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 14412668424262913205
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 11404348066542034383
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 11404348066542034383
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 2908318550380571418
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 2908318550380571418
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 4362454603424319056
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 4362454603424319056
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 4746740375162911341
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 4746740375162911341
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 14003466625376172470
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 14003466625376172470
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 13974658871142064650
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 13974658871142064650
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 15529659340839865649
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 15529659340839865649
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 8029130393844945792
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 8029130393844945792
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 18282206195689149828
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 18282206195689149828
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 10420006010718053019
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 10420006010718053019
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 8921624244448556397
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 8921624244448556397
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 13559585411675166109
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 13559585411675166109
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 8540091589178720223
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 8540091589178720223
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 17249808646340243029
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 17249808646340243029
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 5381557252196422172
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 5381557252196422172
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 3120083374231370354
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 3120083374231370354
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 17002096163404593361
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 17002096163404593361
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 555823593881479291
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 555823593881479291
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 6367406608681816625
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 6367406608681816625
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 391429082288687845
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 391429082288687845
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 16766980025017819384
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 16766980025017819384
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 13129310790114251486
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 13129310790114251486
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 2998760549331645283
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 2998760549331645283
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 5144256682830967600
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 5144256682830967600
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 1892487509691534622
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 1892487509691534622
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 11542942379481833015
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 11542942379481833015
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 5486054138123179731
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 5486054138123179731
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 12188008520812238798
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 12188008520812238798
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 16066885489746109220
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 16066885489746109220
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 3169143331313631906
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 3169143331313631906
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 7507762211362895941
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 7507762211362895941
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 11390732202207492235
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 11390732202207492235
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 12865138739149337101
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 12865138739149337101
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 826426594959368843
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 826426594959368843
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 15457785018665808097
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 15457785018665808097
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 4337073317411773087
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 4337073317411773087
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 4292744719019595178
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 4292744719019595178
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 9369328846804283829
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float32"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 9369328846804283829
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 7508930428576577551
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 7508930428576577551
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 11161090077068516781
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 11161090077068516781
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 12407402351067181314
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "uint8"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 12407402351067181314
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 14763374694620230253
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 1,
+   "single": true,
+   "fingerprint": 14763374694620230253
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": false,
+   "fingerprint": 2306878566232049443
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 2,
+   "single": true,
+   "fingerprint": 2306878566232049443
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": false,
+   "fingerprint": 8128155431050361253
+  },
+  {
+   "shapes": [
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float8_e4m3fn"
+   ],
+   "fmt": 3,
+   "single": true,
+   "fingerprint": 8128155431050361253
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ],
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 9360131105117790318
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ],
+    [
+     2,
+     8,
+     16
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 4828858677724670314
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ],
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 12523021897920610338
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ],
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 7145309625951891307
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ],
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 5210114439565983143
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ],
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 6318387956716817887
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ],
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 4929439349647825896
+  },
+  {
+   "shapes": [
+    [
+     2,
+     16,
+     8
+    ],
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 1331918850198843225
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ],
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 1810749818899147189
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ],
+    [
+     2,
+     256,
+     8,
+     128
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 16703031193925437711
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ],
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 18072846593041976862
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ],
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 13018130756700898762
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ],
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 9892720673877840658
+  },
+  {
+   "shapes": [
+    [
+     2,
+     8,
+     16
+    ],
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 17465020865603602953
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ],
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 2043812496385455265
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ],
+    [
+     1,
+     256,
+     576
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 18118794475089651141
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ],
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 17505531119029966900
+  },
+  {
+   "shapes": [
+    [
+     2,
+     256,
+     8,
+     128
+    ],
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 6895031563565397243
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ],
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "float16",
+    "float16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 1278013209715764721
+  },
+  {
+   "shapes": [
+    [
+     1,
+     256,
+     576
+    ],
+    [
+     256,
+     4096
+    ]
+   ],
+   "dtypes": [
+    "bfloat16",
+    "bfloat16"
+   ],
+   "fmt": 1,
+   "single": false,
+   "fingerprint": 6140787957686323260
+  }
+ ]
+}

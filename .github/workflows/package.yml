@@ -62,6 +62,15 @@ jobs:
         run: python -m build
       - name: Validate distribution metadata
         run: python -m twine check --strict dist/*
+      - name: Build the manifest_fs engine wheel
+        # The manifest_fs extra pins lmcache-manifest-fs-native, built from
+        # rust/manifest_fs_native; uv finds it through UV_FIND_LINKS.
+        run: |
+          python -m pip install "maturin==1.16.0"
+          maturin build --release --manifest-path rust/manifest_fs_native/Cargo.toml \
+            --out engine-dist
+          echo "UV_FIND_LINKS=$PWD/engine-dist" >> "$GITHUB_ENV"
+
       - name: Test installed wheel and source distribution
         env:
           PROJECT: ${{ steps.version.outputs.project }}
@@ -73,6 +82,11 @@ jobs:
         with:
           name: distributions
           path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: manifest-fs-engine
+          path: engine-dist/*
           if-no-files-found: error
 
   publish:
@@ -184,6 +198,12 @@ jobs:
           name: distributions
           path: dist
 
+      - name: Download this run's manifest_fs engine wheel
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: manifest-fs-engine
+          path: engine-dist
+
       - name: Install LMCache dev and plugin on the runner
         env:
           NO_GPU_EXT: "1"
@@ -210,9 +230,9 @@ jobs:
           from build_support.plugins import load_plugins
           plugin = next(p for p in load_plugins(Path.cwd()) if p.name == os.environ["L2_PLUGIN"])
           wheel = next(Path("dist").glob("*.whl")).resolve()
-          subprocess.run(["uv", "pip", "install", "--system", f"{wheel}[{plugin.name},test]", "pytest-timeout", *plugin.test_dependencies], check=True)
+          subprocess.run(["uv", "pip", "install", "--system", "--find-links", "engine-dist", f"{wheel}[{plugin.name},test]", "pytest-timeout", *plugin.test_dependencies], check=True)
           PYTHON
-          sha256sum dist/*.whl > "$E2E_ARTIFACTS/plugin-wheel.sha256"
+          sha256sum dist/*.whl engine-dist/*.whl > "$E2E_ARTIFACTS/plugin-wheel.sha256"
           uv pip freeze --system > "$E2E_ARTIFACTS/runtime-versions.txt"
 
       - name: Start L2 backend

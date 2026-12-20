@@ -6,3 +6,6 @@ dist/
 e2e-artifacts/
 .venv-docs/
 .venv-e2e/
+
+# Native engine build output
+rust/manifest_fs_native/target/

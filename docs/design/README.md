@@ -39,3 +39,5 @@ design to explain; a missing directory means no standalone design doc exists yet
 
 - [manifest_fs shared L2](manifest_fs/shared-l2.md): on-disk format, ordering,
   fencing and reader validation for a shared POSIX DFS namespace.
+- [manifest_fs native engine](manifest_fs/native-port.md): the engine in Rust
+  behind the Python adapter; contract inventory, test map, design and results.

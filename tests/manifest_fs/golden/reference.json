@@ -1,0 +1,11 @@
+{
+ "what": "the Python engine reference (V20): no lmcache-l2-plugins release exists on PyPI, so the reference is the upstream commit that added manifest_fs",
+ "commit": "9cd404bb90c6608b68b27307509b2e136b535262",
+ "wheel": "lmcache_l2_plugins-0.1.0-py3-none-any.whl",
+ "wheel_sha256": "b70cfd46d0e3732af24eb3aeb262b841c10b4de975f2d5661854496bd2a018fe",
+ "wheel_built_with": "pip wheel --no-deps --no-build-isolation (Python 3.12.3, x86_64)",
+ "env_lock": "reference-env.txt",
+ "env_lock_sha256": "14788812da9963a7c25a1c3510fa1f6cb386be7060165e7a1227a1bffb19b8bf",
+ "rebuild": "git checkout 9cd404b && pip install -r tests/manifest_fs/golden/reference-env.txt && pip install --no-deps .",
+ "lmcache": "LMCache dev bb3ce22d0e5eaf95b9be83cdac6c85cfa3497f82, installed from source (not in the lock)"
+}

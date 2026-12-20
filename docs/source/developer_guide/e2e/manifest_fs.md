@@ -30,5 +30,5 @@ directory on it.
   they are in A's pool only; server B then looks them up as peer hints and
   retrieves them with identical checksums, and reports one peer.
 
-The `exists` probe replays the pool's manifest from disk, independently of
-LMCache's L1.
+The `exists` probe reads the pool from disk with the engine's offline reader
+(`native.read_pool`: no lock, no writes), independently of LMCache's L1.

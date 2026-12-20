@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[build-system]
+requires = ["maturin>=1.8,<2"]
+build-backend = "maturin"
+
+[project]
+name = "lmcache-manifest-fs-native"
+# Taken from Cargo.toml.
+dynamic = ["version"]
+description = "Native (Rust, PyO3) engine of the manifest_fs L2 plugin in lmcache-l2-plugins."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.maturin]
+bindings = "pyo3"
+module-name = "lmcache_manifest_fs_native"
+features = ["extension-module"]

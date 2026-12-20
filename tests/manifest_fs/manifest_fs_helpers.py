@@ -12,9 +12,11 @@ import subprocess
 import sys
 import textwrap
 
+# Third Party
+import diskfmt as fmt
+
 # First Party
-from lmcache_l2_plugins.manifest_fs import format as fmt
-from lmcache_l2_plugins.manifest_fs.pool import OwnerPool
+from lmcache_l2_plugins.manifest_fs.native import OwnerPool
 
 MiB = 1 << 20
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -100,7 +102,7 @@ def crash_child(root: str, body: str, timeout: float = 120) -> str:
         "import os, sys\n"
         "sys.path.insert(0, %r)\n"
         "from manifest_fs_helpers import *\n"
-        "from lmcache_l2_plugins.manifest_fs import pool as pool_mod\n"
+        "from engines import pool_mod\n"
         "root = %r\n"
         % (HERE, root)
         + textwrap.dedent(body)
@@ -121,47 +123,41 @@ def crash_child(root: str, body: str, timeout: float = 120) -> str:
 # Simulated power loss: kill -9, then drop any subset of the unsynced writes.
 
 POWER_CHILD = """
-import random, struct
-from lmcache_l2_plugins.manifest_fs import format as fmt
+import random, struct, threading
+import diskfmt as fmt
 
-J = os.open(%(journal)r, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
-real_write, real_sync = fmt.pwrite_full, os.fdatasync
-
-
-def rec(kind, fd, off=0, data=b""):
-    p = os.readlink("/proc/self/fd/%%d" %% fd).encode()
-    os.write(J, struct.pack("<BHQI", kind, len(p), off, len(data)) + p + data)
-
-
-def journaled_write(fd, bufs, offset, total):
-    pre = fmt.aligned_buffer(total)
-    n = os.preadv(fd, [pre], offset)
-    rec(0, fd, offset, bytes(pre[:n]) + bytes(total - n))  # before the write
-    real_write(fd, bufs, offset, total)
-
-
-def journaled_sync(fd):
-    real_sync(fd)
-    rec(1, fd)  # only once the sync returned
-
-
-fmt.pwrite_full = journaled_write
-os.fdatasync = journaled_sync
+from lmcache_l2_plugins.manifest_fs import native as _native
+_native.module().testing_set_journal(%(journal)r)
 pool_mod.LOG_MIN_BLOCKS = 4  # rotate every few appends
 if %(background)s:  # rotate on a thread from 3/4 of the log
     pool_mod.BACKGROUND_ROTATE_KEYS = 0
 hits = {}
+deleting = set()  # deletes started: one in flight may land unacknowledged
+stop, parked = threading.Event(), threading.Event()
 
 
 def live():
-    print("live", *[key_index(s) for _, s, _ in pool.live()], flush=True)
+    keys = [key_index(s) for _, s, _ in pool.live()]
+    print("live", *[k for k in keys if k not in deleting], flush=True)
 
 
 def die(point):
     hits[point] = hits.get(point, 0) + 1
     if (point, hits[point]) == (%(point)r, %(nth)d):
+        if threading.current_thread() is not threading.main_thread():
+            # The engine runs the main thread's next store or delete without
+            # the GIL: let it finish the one it is in and park, so what
+            # live() prints is what the pool holds when it dies.
+            stop.set()
+            parked.wait(5)  # it may be waiting for this thread instead
         live()
         os._exit(9)
+
+
+def gate():
+    if stop.is_set():
+        parked.set()
+        threading.Event().wait()  # until die() kills the process
 
 
 pool = make_pool(root, sync_log=%(sync_log)s)
@@ -169,11 +165,14 @@ pool_mod.fault_hook = die
 rng = random.Random(1)
 alive = []
 for i in range(%(nops)d):
+    gate()
     if pool.store([item(i, size_of(i))])[1]:
         print("put", i, flush=True)
     alive.append(i)
     if len(alive) > 6:
         j = alive.pop(rng.randrange(len(alive)))
+        gate()
+        deleting.add(j)
         pool.delete([item(j, 1)[0]])
 live()
 """
