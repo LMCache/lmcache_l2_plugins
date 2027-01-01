@@ -39,3 +39,5 @@ design to explain; a missing directory means no standalone design doc exists yet
 
 - [manifest_fs shared L2](manifest_fs/shared-l2.md): on-disk format, ordering,
   fencing and reader validation for a shared POSIX DFS namespace.
+- [manifest_fs multi-node results](manifest_fs/multi-node-results.md):
+  throughput, latency and crash tests on a 4-node cluster.

@@ -495,4 +495,5 @@ disable client caching, Lustre `flock`).
   Lustre with one server and four client VMs), run by hand with a harness
   kept outside this PR (a separate branch of the contributor's fork): see
   the PR for the per-filesystem table.
-- Everything was measured on one host; multi-node behaviour is not measured.
+- Throughput, latency and crash tests on four client nodes (pNFS, CephFS,
+  GlusterFS): see [multi-node-results.md](multi-node-results.md).

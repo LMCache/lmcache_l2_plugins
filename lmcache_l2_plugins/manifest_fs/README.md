@@ -17,12 +17,13 @@ lookup is a filesystem metadata call, and other servers see a new key when
 their metadata caches allow. `nixl_store`'s pool mode avoids per-key files but
 is a single-process tier. manifest_fs publishes each pool's index as a manifest
 that the other servers tail. Design §1.1 compares them and §1.2 lists what
-this costs; multi-node performance is not measured.
+this costs. Measurements on a 4-node cluster are in
+[multi-node results](https://github.com/LMCache/lmcache_l2_plugins/blob/main/docs/design/manifest_fs/multi-node-results.md).
 
 | | |
 | --- | --- |
-| Status | experimental: correctness tests on one host with four clients; no multi-host or production use |
-| Tested | NFS 4.2, GlusterFS 11.1, CephFS (kernel client) and Lustre 2.17 (ldiskfs, `flock`), all clients on one host |
+| Status | experimental: measured on a 4-node cluster (pNFS, CephFS, GlusterFS); no production use |
+| Tested | 4 nodes: pNFS, CephFS, GlusterFS 11.1; single host: NFS 4.2, Lustre 2.17 |
 | Maintainer | daegyu94 (GitHub) |
 | LMCache | >= 0.5.7 |
 
